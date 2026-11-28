@@ -12,7 +12,7 @@ Personal cross-platform (Flutter) gym tracker.
 
 All data stays on the device. Programs: Get Lean (12 weeks) and Ascension (16 weeks). Also: rest-over notifications, workout notes and feel rating.
 
-> ⚠️ `assets/get_lean.json` is extracted from the purchased *Get Lean* guide by Barbell Brigade. Keep this repository **private**.
+> ⚠️ `assets/get_lean.json` is extracted from the purchased *Get Lean* guide by Barbell Brigade, for the owner's personal use.
 
 ## Code
 `lib/main.dart` app shell · `theme.dart` design tokens · `program.dart` / `program_page.dart` Get Lean · `workout_page.dart` free log · `rest_timer.dart` · `weight_page.dart` · `photos_page.dart`, `capture_page.dart`, `body_overlay.dart` progress photos · `photo_store*.dart` file / IndexedDB storage · `backup.dart`.

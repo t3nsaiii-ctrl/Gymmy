@@ -5,5 +5,5 @@
 Non-negotiables (details in HANDOVER.md §2):
 - Never change the signing key (`android/app/gymmy-signing.keystore`) or the application ID `app.gymmy.tracker`.
 - Bump `version:` in `pubspec.yaml` for every build; build with `flutter build apk --release --split-per-abi` and ship the arm64 APK.
-- Keep storage keys/JSON backward-compatible; keep the repo private.
+- Keep storage keys/JSON backward-compatible.
 - Material widgets come from `package:material_ui/material_ui.dart` (Flutter 3.50+).

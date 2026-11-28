@@ -13,6 +13,6 @@ key.properties
 **/*.keystore
 **/*.jks
 
-# Gymmy's signing key is intentionally committed (private repo) so builds stay update-compatible.
+# Gymmy's signing key is intentionally committed so builds stay update-compatible.
 !app/gymmy-signing.keystore
 .kotlin/
