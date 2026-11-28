@@ -1,0 +1,983 @@
+import 'dart:math' as math;
+
+import 'package:flutter/services.dart';
+import 'package:intl/intl.dart' hide TextDirection;
+import 'package:material_ui/material_ui.dart';
+
+import 'backup.dart';
+import 'program.dart';
+import 'rest_timer.dart';
+import 'store.dart';
+import 'theme.dart';
+
+
+class ProgramPage extends StatelessWidget {
+  final AppStore store;
+  final ProgramStore prog;
+  final RestTimer timer;
+  final ValueChanged<int> goToTab;
+  const ProgramPage({super.key, required this.store, required this.prog, required this.timer, required this.goToTab});
+
+  void _open(BuildContext context, ProgDay d) => Navigator.push(
+      context, MaterialPageRoute(builder: (_) => ProgramDayPage(prog: prog, day: d, timer: timer)));
+
+  Future<void> _menu(BuildContext context, String v) async {
+    if (v == 'guide') showGuide(context);
+    if (v == 'backup') showBackupSheet(context, store, prog);
+    if (v == 'reset') {
+      final ok = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('Reset program?'),
+          content: const Text(
+              'This clears every logged set and completed day in Get Lean. Your weight log and photos stay.'),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+            FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Reset program')),
+          ],
+        ),
+      );
+      if (ok == true) prog.reset();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final tt = Theme.of(context).textTheme;
+    return ListenableBuilder(
+      listenable: prog,
+      builder: (context, _) {
+        final next = prog.nextDay;
+        final done = prog.completedCount;
+        final wave = next?.wave ?? 4;
+        final checkpoint = next == null || (next.day == 1 && (next.week - 1) % 3 == 0);
+        return Scaffold(
+          appBar: AppBar(
+            title: const Text('Get Lean'),
+            actions: [
+              PopupMenuButton<String>(
+                onSelected: (v) => _menu(context, v),
+                itemBuilder: (_) => const [
+                  PopupMenuItem(value: 'guide', child: Text('How to read the program')),
+                  PopupMenuItem(value: 'backup', child: Text('Backup and restore')),
+                  PopupMenuItem(value: 'reset', child: Text('Reset program')),
+                ],
+              ),
+            ],
+          ),
+          body: ListView(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 32),
+            children: [
+              // ---- Hero: where you are ----
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Text(next == null ? 'Done' : 'Week ${next.week}', style: numeral(64)),
+                  Padding(
+                    padding: const EdgeInsets.only(left: 8, bottom: 6),
+                    child: Text(next == null ? 'all 12 weeks' : 'of 12',
+                        style: numeral(24, color: C.dust, w: FontWeight.w600)),
+                  ),
+                  const Spacer(),
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 6),
+                    child: Text('$done/60', style: numeral(24, w: FontWeight.w600)),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              _WaveBar(prog: prog),
+              const SizedBox(height: 16),
+              if (next != null)
+                _NextWorkout(day: next, onTap: () => _open(context, next))
+              else
+                Text('You finished the program. Take your final photos and compare them with week 1.',
+                    style: tt.bodyLarge),
+
+              if (checkpoint) ...[
+                const SizedBox(height: 12),
+                _Checkpoint(
+                  title: next == null
+                      ? 'Final check-in'
+                      : next.week == 1
+                          ? 'Before you start'
+                          : 'Wave ${next.wave} check-in',
+                  onPhotos: () => goToTab(3),
+                  onWeight: () => goToTab(2),
+                ),
+              ],
+
+              SectionTitle('Wave $wave'),
+              Text(waveFocus[wave]!, style: tt.bodyMedium?.copyWith(color: C.dust)),
+
+              const SectionTitle('Main lifts'),
+              _KeyLifts(prog: prog),
+
+              SectionTitle('Schedule',
+                  trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+                    const PlateDot(C.green, size: 8),
+                    const SizedBox(width: 4),
+                    Text('done', style: tt.labelSmall),
+                    const SizedBox(width: 10),
+                    Container(
+                        width: 9,
+                        height: 9,
+                        decoration: BoxDecoration(
+                            shape: BoxShape.circle, border: Border.all(color: C.red, width: 2))),
+                    const SizedBox(width: 4),
+                    Text('next', style: tt.labelSmall),
+                  ])),
+              _ScheduleGrid(prog: prog, next: next, onOpen: (d) => _open(context, d)),
+            ],
+          ),
+        );
+      },
+    );
+  }
+}
+
+/// 12 segments, grouped into 4 waves; each fills as that week's workouts are done.
+class _WaveBar extends StatelessWidget {
+  final ProgramStore prog;
+  const _WaveBar({required this.prog});
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        for (var w = 0; w < 12; w++) ...[
+          Expanded(
+            child: Container(
+              height: 10,
+              decoration: BoxDecoration(color: C.steel, borderRadius: BorderRadius.circular(3)),
+              alignment: Alignment.centerLeft,
+              child: FractionallySizedBox(
+                widthFactor: prog.weeks[w].where(prog.isDone).length / 5,
+                child: Container(
+                    decoration:
+                        BoxDecoration(color: C.red, borderRadius: BorderRadius.circular(3))),
+              ),
+            ),
+          ),
+          if (w < 11) SizedBox(width: (w + 1) % 3 == 0 ? 10 : 3),
+        ],
+      ],
+    );
+  }
+}
+
+class _NextWorkout extends StatelessWidget {
+  final ProgDay day;
+  final VoidCallback onTap;
+  const _NextWorkout({required this.day, required this.onTap});
+  @override
+  Widget build(BuildContext context) {
+    final exercises = day.groups.expand((g) => g.exercises).length;
+    final mainLift = day.groups
+        .where((g) => g.name.toLowerCase().startsWith('exercise'))
+        .expand((g) => g.exercises)
+        .map((e) => e.name)
+        .firstOrNull;
+    return Material(
+      color: C.red,
+      borderRadius: BorderRadius.circular(20),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(20),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 16, 16, 18),
+          child: Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('Next workout, day ${day.day}',
+                        style: const TextStyle(color: Colors.white70, fontWeight: FontWeight.w500)),
+                    Text(day.name, style: numeral(40, color: Colors.white)),
+                    const SizedBox(height: 4),
+                    Text(
+                      [if (mainLift != null) mainLift, '$exercises exercises'].join(', '),
+                      style: const TextStyle(color: Colors.white),
+                    ),
+                  ],
+                ),
+              ),
+              Container(
+                width: 56,
+                height: 56,
+                decoration: const BoxDecoration(color: Colors.white, shape: BoxShape.circle),
+                child: const Icon(Icons.play_arrow_rounded, color: C.red, size: 34),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _Checkpoint extends StatelessWidget {
+  final String title;
+  final VoidCallback onPhotos, onWeight;
+  const _Checkpoint({required this.title, required this.onPhotos, required this.onWeight});
+  @override
+  Widget build(BuildContext context) {
+    final tt = Theme.of(context).textTheme;
+    return Container(
+      padding: const EdgeInsets.fromLTRB(16, 14, 12, 8),
+      decoration: BoxDecoration(
+        color: C.mat,
+        borderRadius: BorderRadius.circular(16),
+        border: const Border(left: BorderSide(color: C.green, width: 4)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(title, style: tt.titleMedium),
+          const SizedBox(height: 2),
+          Text('Take progress photos and log a morning weight so each wave has a comparison point.',
+              style: tt.bodySmall),
+          Row(children: [
+            TextButton.icon(
+                onPressed: onPhotos,
+                icon: const Icon(Icons.photo_camera, color: C.green, size: 18),
+                label: const Text('Take photos')),
+            TextButton.icon(
+                onPressed: onWeight,
+                icon: const Icon(Icons.monitor_weight, color: C.yellow, size: 18),
+                label: const Text('Log weight')),
+          ]),
+        ],
+      ),
+    );
+  }
+}
+
+class _KeyLifts extends StatelessWidget {
+  final ProgramStore prog;
+  const _KeyLifts({required this.prog});
+  @override
+  Widget build(BuildContext context) {
+    final tt = Theme.of(context).textTheme;
+    final tiles = <Widget>[];
+    keyLifts.forEach((label, names) {
+      final series = prog.topWeightByWeek(names);
+      final logged = [for (final v in series) if (v != null) v];
+      final best = logged.isEmpty ? null : logged.reduce(math.max);
+      final diff = logged.length < 2 ? null : logged.last - logged.first;
+      tiles.add(Container(
+        padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+        decoration: BoxDecoration(color: C.mat, borderRadius: BorderRadius.circular(14)),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(label, style: tt.labelMedium?.copyWith(color: C.dust)),
+            const SizedBox(height: 2),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                Text(best == null ? '--' : fmtKg(best), style: numeral(32)),
+                const SizedBox(width: 4),
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 3),
+                  child: Text('kg', style: numeral(15, color: C.dust, w: FontWeight.w500)),
+                ),
+                const Spacer(),
+                if (diff != null)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 3),
+                    child: Text('${diff >= 0 ? '+' : '−'}${fmtKg(diff.abs())}',
+                        style: TextStyle(
+                            fontWeight: FontWeight.w600, color: diff > 0 ? C.green : C.dust)),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            SizedBox(height: 26, child: CustomPaint(size: Size.infinite, painter: _Spark(series))),
+          ],
+        ),
+      ));
+    });
+    return Column(children: [
+      Row(children: [Expanded(child: tiles[0]), const SizedBox(width: 10), Expanded(child: tiles[1])]),
+      const SizedBox(height: 10),
+      Row(children: [Expanded(child: tiles[2]), const SizedBox(width: 10), Expanded(child: tiles[3])]),
+      Padding(
+        padding: const EdgeInsets.only(top: 8, left: 4),
+        child: Text('Heaviest logged set each week, weeks 1–12', style: tt.labelSmall),
+      ),
+    ]);
+  }
+}
+
+class _Spark extends CustomPainter {
+  final List<double?> v;
+  _Spark(this.v);
+  @override
+  void paint(Canvas canvas, Size s) {
+    // 12 week ticks along the bottom.
+    for (var i = 0; i < v.length; i++) {
+      final x = i / (v.length - 1) * s.width;
+      canvas.drawCircle(Offset(x, s.height - 1.5), 1.5, Paint()..color = C.rim);
+    }
+    final pts = [for (var i = 0; i < v.length; i++) if (v[i] != null) (i, v[i]!)];
+    if (pts.isEmpty) return;
+    var lo = pts.map((p) => p.$2).reduce(math.min), hi = pts.map((p) => p.$2).reduce(math.max);
+    if (hi - lo < 1) {
+      lo -= 1;
+      hi += 1;
+    }
+    Offset o((int, double) p) =>
+        Offset(p.$1 / (v.length - 1) * s.width, s.height - 6 - (p.$2 - lo) / (hi - lo) * (s.height - 10));
+    final path = Path()..moveTo(o(pts.first).dx, o(pts.first).dy);
+    for (final p in pts.skip(1)) {
+      path.lineTo(o(p).dx, o(p).dy);
+    }
+    canvas.drawPath(
+        path,
+        Paint()
+          ..color = C.red
+          ..strokeWidth = 2.5
+          ..style = PaintingStyle.stroke
+          ..strokeJoin = StrokeJoin.round);
+    for (final p in pts) {
+      canvas.drawCircle(o(p), 3, Paint()..color = C.red);
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _Spark old) => true;
+}
+
+class _ScheduleGrid extends StatelessWidget {
+  final ProgramStore prog;
+  final ProgDay? next;
+  final ValueChanged<ProgDay> onOpen;
+  const _ScheduleGrid({required this.prog, required this.next, required this.onOpen});
+
+  @override
+  Widget build(BuildContext context) {
+    final tt = Theme.of(context).textTheme;
+    final rows = <Widget>[];
+    for (var w = 0; w < prog.weeks.length; w++) {
+      if (w % 3 == 0) {
+        rows.add(Padding(
+          padding: EdgeInsets.only(top: w == 0 ? 0 : 14, bottom: 6, left: 2),
+          child: Text('Wave ${w ~/ 3 + 1}, weeks ${w + 1}–${w + 3}',
+              style: tt.labelMedium?.copyWith(color: C.dust)),
+        ));
+      }
+      final doneCount = prog.weeks[w].where(prog.isDone).length;
+      rows.add(Container(
+        margin: const EdgeInsets.only(bottom: 8),
+        padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
+        decoration: BoxDecoration(color: C.mat, borderRadius: BorderRadius.circular(14)),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(children: [
+              Text('Week ${w + 1}', style: numeral(20, w: FontWeight.w600)),
+              const Spacer(),
+              Text(doneCount == 5 ? 'Complete' : '$doneCount of 5 done',
+                  style: tt.labelSmall?.copyWith(color: doneCount == 5 ? C.green : C.dust)),
+            ]),
+            const SizedBox(height: 8),
+            Row(children: [
+              for (final d in prog.weeks[w]) ...[
+                Expanded(
+                  child: _DayCell(
+                    day: d,
+                    done: prog.isDone(d),
+                    isNext: next?.key == d.key,
+                    onTap: () => onOpen(d),
+                  ),
+                ),
+                if (d.day < 5) const SizedBox(width: 6),
+              ],
+            ]),
+          ],
+        ),
+      ));
+    }
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: rows);
+  }
+}
+
+class _DayCell extends StatelessWidget {
+  final ProgDay day;
+  final bool done, isNext;
+  final VoidCallback onTap;
+  const _DayCell({required this.day, required this.done, required this.isNext, required this.onTap});
+  @override
+  Widget build(BuildContext context) {
+    final fg = done ? Colors.white : (isNext ? C.chalk : C.dust);
+    return Semantics(
+      button: true,
+      label: 'Week ${day.week} day ${day.day}, ${day.name}${done ? ', done' : isNext ? ', next' : ''}',
+      child: Material(
+        color: done ? C.green : C.steel,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(10),
+          side: isNext ? const BorderSide(color: C.red, width: 2.5) : BorderSide.none,
+        ),
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(10),
+          child: SizedBox(
+            height: 66,
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Text('Day ${day.day}', style: TextStyle(fontSize: 10.5, color: fg.withValues(alpha: 0.8))),
+                const SizedBox(height: 2),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 4),
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(day.name,
+                        maxLines: 1,
+                        style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600, color: fg)),
+                  ),
+                ),
+                if (done) ...[
+                  const SizedBox(height: 2),
+                  const Icon(Icons.check, size: 14, color: Colors.white),
+                ] else if (isNext) ...[
+                  const SizedBox(height: 2),
+                  Text('Next', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w600, color: C.red)),
+                ],
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+void showGuide(BuildContext context) {
+  final tt = Theme.of(context).textTheme;
+  Widget item(Color c, String title, String text) => Padding(
+        padding: const EdgeInsets.only(bottom: 14),
+        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Padding(padding: const EdgeInsets.only(top: 5), child: PlateDot(c)),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(title, style: tt.titleSmall),
+              Text(text, style: tt.bodyMedium?.copyWith(color: C.dust)),
+            ]),
+          ),
+        ]),
+      );
+  showModalBottomSheet(
+    context: context,
+    isScrollControlled: true,
+    showDragHandle: true,
+    builder: (_) => SafeArea(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text('How to read the program', style: tt.headlineSmall),
+          const SizedBox(height: 16),
+          item(C.green, 'Conditioning and warm-up', 'Get your heart rate up first, while you are fresh.'),
+          item(C.yellow, 'Prehab and core', 'Smaller stability and core work. Go through it as a circuit.'),
+          item(C.red, 'Main lift', 'The big barbell movement of the day. Start light and only add weight if form and tempo hold.'),
+          item(C.blue, 'Supersets and circuits',
+              'Do one set of each exercise in order, take the listed rest, then repeat for the number of sets.'),
+          const Divider(height: 24),
+          item(C.chalk, 'RPE', 'How hard the set should feel out of 10. RPE 7 is a 7/10 effort with a few reps left.'),
+          item(C.chalk, 'Tempo', 'How fast to move, usually the lowering part, e.g. "4s to bottom position".'),
+          item(C.chalk, 'Warm-up sets', 'Lighter sets before your work sets. You do not need to log them.'),
+        ]),
+      ),
+    ),
+  );
+}
+
+/// ---------------- A single program workout ----------------
+
+class ProgramDayPage extends StatelessWidget {
+  final ProgramStore prog;
+  final ProgDay day;
+  final RestTimer timer;
+  const ProgramDayPage({super.key, required this.prog, required this.day, required this.timer});
+
+  @override
+  Widget build(BuildContext context) {
+    final tt = Theme.of(context).textTheme;
+    return Scaffold(
+      appBar: AppBar(
+        toolbarHeight: 72,
+        title: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('Week ${day.week}, day ${day.day}', style: tt.labelMedium?.copyWith(color: C.dust)),
+            Text(day.name, style: numeral(32)),
+          ],
+        ),
+        actions: [
+          IconButton(
+              tooltip: 'How to read the program',
+              onPressed: () => showGuide(context),
+              icon: const Icon(Icons.help_outline)),
+        ],
+      ),
+      body: Column(
+        children: [
+          _MiniTimer(timer: timer),
+          Expanded(
+            child: ListenableBuilder(
+              listenable: prog,
+              builder: (context, _) {
+                final done = prog.isDone(day);
+                return ListView(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+                  children: [
+                    for (var g = 0; g < day.groups.length; g++) ...[
+                      _GroupHeader(group: day.groups[g]),
+                      for (var e = 0; e < day.groups[g].exercises.length; e++)
+                        _ExerciseCard(
+                            prog: prog,
+                            day: day,
+                            g: g,
+                            e: e,
+                            timer: timer,
+                            color: C.group(day.groups[g].name)),
+                    ],
+                    const SizedBox(height: 20),
+                    done
+                        ? OutlinedButton.icon(
+                            onPressed: () => prog.setCompleted(day, null),
+                            icon: const Icon(Icons.check_circle, color: C.green),
+                            label: Text(
+                                'Finished ${DateFormat('EEE d MMM').format(parseDay(prog.logs[day.key]!.completed!))}. Tap to undo'),
+                          )
+                        : FilledButton.icon(
+                            style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(56)),
+                            onPressed: () {
+                              prog.setCompleted(day, dayKey(DateTime.now()));
+                              HapticFeedback.mediumImpact();
+                              timer.stop();
+                              Navigator.pop(context);
+                            },
+                            icon: const Icon(Icons.flag),
+                            label: const Text('Finish workout'),
+                          ),
+                  ],
+                );
+              },
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _GroupHeader extends StatelessWidget {
+  final ProgGroup group;
+  const _GroupHeader({required this.group});
+  @override
+  Widget build(BuildContext context) {
+    final tt = Theme.of(context).textTheme;
+    final c = C.group(group.name);
+    final n = group.exercises.length;
+    final how = group.name.toLowerCase().startsWith('superset')
+        ? 'Alternate these $n, then rest'
+        : group.name.toLowerCase().startsWith('circuit') || group.name.startsWith('Prehab')
+            ? (n > 1 ? 'Go through all $n in order, then rest' : null)
+            : null;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(2, 20, 2, 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(children: [
+            PlateDot(c, size: 12),
+            const SizedBox(width: 8),
+            Text(group.name, style: tt.titleLarge),
+            if (how != null) ...[
+              const SizedBox(width: 10),
+              Flexible(child: Text(how, style: tt.labelSmall, overflow: TextOverflow.ellipsis)),
+            ],
+          ]),
+          if (group.note.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: 6, left: 20),
+              child: Text(group.note, style: tt.bodySmall),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _MiniTimer extends StatelessWidget {
+  final RestTimer timer;
+  const _MiniTimer({required this.timer});
+
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: timer,
+      builder: (context, _) {
+        if (timer.running) {
+          final secs = (timer.remaining.inMilliseconds / 1000).ceil();
+          return Container(
+            color: C.mat,
+            child: Column(
+              children: [
+                LinearProgressIndicator(
+                  value: timer.remaining.inMilliseconds / (timer.total * 1000),
+                  minHeight: 4,
+                  color: C.red,
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 6, 8, 6),
+                  child: Row(
+                    children: [
+                      Text('Rest', style: Theme.of(context).textTheme.labelMedium?.copyWith(color: C.dust)),
+                      const SizedBox(width: 10),
+                      Text('${secs ~/ 60}:${(secs % 60).toString().padLeft(2, '0')}', style: numeral(34)),
+                      const Spacer(),
+                      TextButton(onPressed: () => timer.addTime(15), child: const Text('+15s')),
+                      TextButton(onPressed: timer.stop, child: const Text('Stop')),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          );
+        }
+        return Container(
+          color: timer.justFinished ? C.green : C.mat,
+          padding: const EdgeInsets.fromLTRB(16, 6, 12, 6),
+          child: Row(
+            children: [
+              Text(timer.justFinished ? 'Rest over. Next set' : 'Rest timer',
+                  style: timer.justFinished
+                      ? numeral(24, color: Colors.white)
+                      : Theme.of(context).textTheme.labelMedium?.copyWith(color: C.dust)),
+              const Spacer(),
+              for (final s in [60, 75, 90])
+                Padding(
+                  padding: const EdgeInsets.only(left: 6),
+                  child: ActionChip(
+                    label: Text('${s}s', style: const TextStyle(fontWeight: FontWeight.w600)),
+                    onPressed: () => timer.start(s),
+                  ),
+                ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _ExerciseCard extends StatelessWidget {
+  final ProgramStore prog;
+  final ProgDay day;
+  final int g, e;
+  final RestTimer timer;
+  final Color color;
+  const _ExerciseCard(
+      {required this.prog,
+      required this.day,
+      required this.g,
+      required this.e,
+      required this.timer,
+      required this.color});
+
+  @override
+  Widget build(BuildContext context) {
+    final tt = Theme.of(context).textTheme;
+    final ex = day.groups[g].exercises[e];
+    final sets = prog.setsFor(day, g, e);
+    final prev = prog.previous(ex.name, day);
+    final rest = ex.restSeconds;
+    final allDone = sets.every((s) => s.done);
+    final gname = day.groups[g].name.toLowerCase();
+    final compact = gname.startsWith('conditioning') || gname.startsWith('warm') || gname.startsWith('prehab');
+
+    Widget spec(String label, String value, {Widget? trailing}) => Padding(
+          padding: const EdgeInsets.only(right: 18, bottom: 8),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 170),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(label, style: tt.labelSmall),
+                Text.rich(TextSpan(children: [
+                  TextSpan(text: value, style: tt.titleSmall),
+                  if (trailing != null)
+                    WidgetSpan(alignment: PlaceholderAlignment.middle, child: trailing),
+                ])),
+              ],
+            ),
+          ),
+        );
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 10),
+      decoration: BoxDecoration(
+        color: C.mat,
+        borderRadius: BorderRadius.circular(16),
+        border: Border(left: BorderSide(color: allDone ? C.green : color, width: 4)),
+      ),
+      padding: const EdgeInsets.fromLTRB(14, 12, 8, 10),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(children: [
+            Expanded(child: Text(ex.name, style: tt.titleMedium?.copyWith(fontSize: 17))),
+            if (allDone) const Icon(Icons.check_circle, color: C.green, size: 20),
+            const SizedBox(width: 6),
+          ]),
+          if (ex.notes.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: 2, right: 6),
+              child: Text(ex.notes, style: tt.bodySmall),
+            ),
+          const SizedBox(height: 10),
+          Wrap(
+            children: [
+              spec('Sets', ex.sets.isEmpty ? '–' : ex.sets),
+              spec('Reps', ex.repsLabel),
+              if (ex.rpe.isNotEmpty) spec('RPE', ex.rpe),
+              if (ex.tempo.isNotEmpty) spec('Tempo', ex.tempo),
+              if (ex.rest.isNotEmpty)
+                GestureDetector(
+                  onTap: rest == null ? null : () => timer.start(rest),
+                  child: spec('Rest', ex.rest,
+                      trailing: rest == null
+                          ? null
+                          : const Padding(
+                              padding: EdgeInsets.only(left: 4),
+                              child: Icon(Icons.timer_outlined, size: 16, color: C.red))),
+                ),
+            ],
+          ),
+          if (ex.wuSets.isNotEmpty || ex.wuReps.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 6),
+              child: Text(
+                  'Warm-up first: ${ex.wuSets.isEmpty ? '' : '${ex.wuSets} × '}${ex.wuReps}',
+                  style: tt.bodySmall),
+            ),
+          if (prev != null)
+            Container(
+              margin: const EdgeInsets.only(bottom: 8, right: 6),
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+              decoration: BoxDecoration(color: C.steel, borderRadius: BorderRadius.circular(8)),
+              child: Row(children: [
+                const Icon(Icons.history, size: 15, color: C.dust),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(
+                    'Week ${prev.day.week}: ${prev.sets.map((s) => [
+                          if (s.kg != null) '${fmtKg(s.kg!)}kg',
+                          if (s.reps.isNotEmpty) s.reps
+                        ].join(' × ')).join(',  ')}',
+                    style: tt.labelMedium,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+              ]),
+            ),
+          if (compact)
+            _Rounds(
+              sets: sets,
+              onTap: (i) {
+                sets[i].done = !sets[i].done;
+                if (sets[i].done) {
+                  HapticFeedback.lightImpact();
+                  if (rest != null) timer.start(rest);
+                }
+                prog.save();
+              },
+            )
+          else
+          for (var i = 0; i < sets.length; i++)
+            _SetRow(
+              key: ValueKey('${day.key}.$g.$e.$i'),
+              index: i,
+              log: sets[i],
+              target: ex.targetFor(i),
+              onChanged: prog.save,
+              onDone: () {
+                if (rest != null) timer.start(rest);
+              },
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _SetRow extends StatefulWidget {
+  final int index;
+  final SetLog log;
+  final String target;
+  final VoidCallback onChanged, onDone;
+  const _SetRow(
+      {super.key,
+      required this.index,
+      required this.log,
+      required this.target,
+      required this.onChanged,
+      required this.onDone});
+  @override
+  State<_SetRow> createState() => _SetRowState();
+}
+
+class _SetRowState extends State<_SetRow> {
+  late final _kg = TextEditingController(text: widget.log.kg == null ? '' : fmtKg(widget.log.kg!));
+  late final _reps = TextEditingController(text: widget.log.reps);
+
+  @override
+  void dispose() {
+    _kg.dispose();
+    _reps.dispose();
+    super.dispose();
+  }
+
+  void _toggle() {
+    final log = widget.log;
+    final short = widget.target.length <= 12;
+    setState(() => log.done = !log.done);
+    if (log.done) {
+      if (log.reps.isEmpty && short) {
+        log.reps = widget.target;
+        _reps.text = widget.target;
+      }
+      HapticFeedback.lightImpact();
+      widget.onDone();
+    }
+    widget.onChanged();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final log = widget.log;
+    final short = widget.target.length <= 12;
+    final fieldStyle = numeral(20, w: FontWeight.w600);
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 3),
+      child: Row(
+        children: [
+          SizedBox(
+            width: 30,
+            child: Text('${widget.index + 1}',
+                style: numeral(20, color: log.done ? C.green : C.dust, w: FontWeight.w600)),
+          ),
+          SizedBox(
+            width: 86,
+            child: TextField(
+              controller: _kg,
+              style: fieldStyle,
+              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+              inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]'))],
+              decoration: const InputDecoration(suffixText: 'kg', hintText: '–'),
+              onChanged: (v) {
+                log.kg = double.tryParse(v.replaceAll(',', '.'));
+                widget.onChanged();
+              },
+            ),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: TextField(
+              controller: _reps,
+              style: fieldStyle,
+              decoration: InputDecoration(
+                hintText: short ? widget.target : 'reps',
+                hintStyle: numeral(20, color: C.dust.withValues(alpha: 0.6), w: FontWeight.w500),
+                suffixText: 'reps',
+              ),
+              onChanged: (v) {
+                log.reps = v.trim();
+                widget.onChanged();
+              },
+            ),
+          ),
+          const SizedBox(width: 8),
+          Semantics(
+            button: true,
+            checked: log.done,
+            label: 'Set ${widget.index + 1} done',
+            child: InkResponse(
+              onTap: _toggle,
+              radius: 26,
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 160),
+                width: 44,
+                height: 44,
+                decoration: BoxDecoration(
+                  color: log.done ? C.green : Colors.transparent,
+                  shape: BoxShape.circle,
+                  border: Border.all(color: log.done ? C.green : C.rim, width: 2),
+                ),
+                child: Icon(Icons.check, color: log.done ? Colors.white : C.dust, size: 22),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Tappable round markers for conditioning / prehab work (no weight to log).
+class _Rounds extends StatelessWidget {
+  final List<SetLog> sets;
+  final ValueChanged<int> onTap;
+  const _Rounds({required this.sets, required this.onTap});
+  @override
+  Widget build(BuildContext context) {
+    final done = sets.where((s) => s.done).length;
+    return Padding(
+      padding: const EdgeInsets.only(top: 2, right: 6),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (var i = 0; i < sets.length; i++)
+                Semantics(
+                  button: true,
+                  checked: sets[i].done,
+                  label: 'Round ${i + 1}',
+                  child: InkResponse(
+                    onTap: () => onTap(i),
+                    radius: 24,
+                    child: AnimatedContainer(
+                      duration: const Duration(milliseconds: 160),
+                      width: 44,
+                      height: 44,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: sets[i].done ? C.green : Colors.transparent,
+                        border: Border.all(color: sets[i].done ? C.green : C.rim, width: 2),
+                      ),
+                      child: sets[i].done
+                          ? const Icon(Icons.check, color: Colors.white, size: 20)
+                          : Text('${i + 1}', style: numeral(18, color: C.dust, w: FontWeight.w600)),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Text('$done of ${sets.length} rounds done. Tap a round when you finish it.',
+              style: Theme.of(context).textTheme.labelSmall),
+        ],
+      ),
+    );
+  }
+}
