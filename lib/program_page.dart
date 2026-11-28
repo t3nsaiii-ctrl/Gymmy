@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/services.dart';
@@ -597,9 +598,9 @@ class ProgramDayPage extends StatelessWidget {
               icon: const Icon(Icons.help_outline)),
         ],
       ),
+      bottomNavigationBar: _MiniTimer(timer: timer),
       body: Column(
         children: [
-          _MiniTimer(timer: timer),
           Expanded(
             child: ListenableBuilder(
               listenable: prog,
@@ -687,6 +688,8 @@ class _GroupHeader extends StatelessWidget {
   }
 }
 
+/// Rest timer bar pinned to the bottom of a workout, always in view.
+/// Slides up and turns red when a rest starts, green when it ends.
 class _MiniTimer extends StatelessWidget {
   final RestTimer timer;
   const _MiniTimer({required this.timer});
@@ -696,77 +699,140 @@ class _MiniTimer extends StatelessWidget {
     return ListenableBuilder(
       listenable: timer,
       builder: (context, _) {
+        final state = timer.running ? 'run' : timer.justFinished ? 'done' : 'idle';
+        Widget child;
         if (timer.running) {
           final secs = (timer.remaining.inMilliseconds / 1000).ceil();
-          return Container(
-            color: C.mat,
-            child: Column(
+          final frac = timer.total == 0 ? 0.0 : timer.remaining.inMilliseconds / (timer.total * 1000);
+          child = Container(
+            key: const ValueKey('run'),
+            color: const Color(0xFF3A1A1C),
+            child: Stack(
               children: [
-                LinearProgressIndicator(
-                  value: timer.remaining.inMilliseconds / (timer.total * 1000),
-                  minHeight: 4,
-                  color: C.red,
+                // the red fill drains left to right as rest counts down
+                Positioned.fill(
+                  child: FractionallySizedBox(
+                    alignment: Alignment.centerLeft,
+                    widthFactor: frac.clamp(0.0, 1.0),
+                    child: Container(color: C.red.withValues(alpha: 0.55)),
+                  ),
                 ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 6, 8, 6),
-                  child: Row(
-                    children: [
-                      Text('Rest', style: Theme.of(context).textTheme.labelMedium?.copyWith(color: C.dust)),
-                      const SizedBox(width: 10),
-                      Text('${secs ~/ 60}:${(secs % 60).toString().padLeft(2, '0')}', style: numeral(34)),
-                      const Spacer(),
-                      TextButton(onPressed: () => timer.addTime(15), child: const Text('+15s')),
-                      TextButton(onPressed: timer.stop, child: const Text('Stop')),
-                    ],
+                SafeArea(
+                  top: false,
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(18, 12, 10, 12),
+                    child: Row(
+                      children: [
+                        const Icon(Icons.timer, color: Colors.white, size: 26),
+                        const SizedBox(width: 10),
+                        Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Text('Resting',
+                                style: TextStyle(color: Colors.white70, fontSize: 12, fontWeight: FontWeight.w600)),
+                            Text('${secs ~/ 60}:${(secs % 60).toString().padLeft(2, '0')}',
+                                style: numeral(40, color: Colors.white)),
+                          ],
+                        ),
+                        const Spacer(),
+                        _BarButton(label: '+15s', onTap: () => timer.addTime(15)),
+                        const SizedBox(width: 8),
+                        _BarButton(label: 'Skip', onTap: timer.stop),
+                      ],
+                    ),
                   ),
                 ),
               ],
             ),
           );
-        }
-        if (timer.justFinished) {
-          return Material(
+        } else if (timer.justFinished) {
+          child = Material(
+            key: const ValueKey('done'),
             color: C.green,
             child: InkWell(
               onTap: timer.stop,
+              child: SafeArea(
+                top: false,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(18, 16, 14, 16),
+                  child: Row(
+                    children: [
+                      const Icon(Icons.check_circle, color: Colors.white, size: 26),
+                      const SizedBox(width: 10),
+                      Expanded(
+                          child: Text('Rest over. Start your next set', style: numeral(26, color: Colors.white))),
+                      const Icon(Icons.close, color: Colors.white70, size: 20),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          );
+        } else {
+          child = Container(
+            key: const ValueKey('idle'),
+            color: C.mat,
+            child: SafeArea(
+              top: false,
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(16, 10, 12, 10),
+                padding: const EdgeInsets.fromLTRB(16, 6, 12, 6),
                 child: Row(
                   children: [
-                    const Icon(Icons.check_circle, color: Colors.white),
-                    const SizedBox(width: 10),
-                    Expanded(child: Text('Rest over. Start your next set', style: numeral(24, color: Colors.white))),
-                    const Icon(Icons.close, color: Colors.white70, size: 20),
+                    Expanded(
+                      child: Text('Rest starts when you tick a set. Or start one:',
+                          style: Theme.of(context).textTheme.labelSmall),
+                    ),
+                    for (final s in [60, 75, 90])
+                      Padding(
+                        padding: const EdgeInsets.only(left: 6),
+                        child: ActionChip(
+                          visualDensity: VisualDensity.compact,
+                          label: Text('${s}s', style: const TextStyle(fontWeight: FontWeight.w600)),
+                          onPressed: () => timer.start(s),
+                        ),
+                      ),
                   ],
                 ),
               ),
             ),
           );
         }
-        return Container(
-          color: C.mat,
-          padding: const EdgeInsets.fromLTRB(16, 4, 12, 4),
-          child: Row(
-            children: [
-              Expanded(
-                child: Text('Rest starts when you tick a set. Or start one:',
-                    style: Theme.of(context).textTheme.labelSmall),
-              ),
-              for (final s in [60, 75, 90])
-                Padding(
-                  padding: const EdgeInsets.only(left: 6),
-                  child: ActionChip(
-                    visualDensity: VisualDensity.compact,
-                    label: Text('${s}s', style: const TextStyle(fontWeight: FontWeight.w600)),
-                    onPressed: () => timer.start(s),
-                  ),
-                ),
-            ],
+        return AnimatedSwitcher(
+          duration: const Duration(milliseconds: 260),
+          switchInCurve: Curves.easeOutCubic,
+          transitionBuilder: (w, anim) => SlideTransition(
+            position: Tween(begin: const Offset(0, 1), end: Offset.zero).animate(anim),
+            child: w,
           ),
+          layoutBuilder: (current, previous) => Stack(
+            alignment: Alignment.bottomCenter,
+            children: [...previous, if (current != null) current],
+          ),
+          child: KeyedSubtree(key: ValueKey(state), child: child),
         );
       },
     );
   }
+}
+
+class _BarButton extends StatelessWidget {
+  final String label;
+  final VoidCallback onTap;
+  const _BarButton({required this.label, required this.onTap});
+  @override
+  Widget build(BuildContext context) => Material(
+        color: Colors.white.withValues(alpha: 0.18),
+        borderRadius: BorderRadius.circular(12),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(12),
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+            child: Text(label, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 15)),
+          ),
+        ),
+      );
 }
 
 class _ExerciseCard extends StatelessWidget {
@@ -903,6 +969,8 @@ class _ExerciseCard extends StatelessWidget {
               log: sets[i],
               target: ex.targetFor(i),
               onChanged: prog.save,
+              restSeconds: rest,
+              restText: ex.rest,
               onDone: () {
                 if (rest != null) timer.start(rest);
               },
@@ -917,12 +985,16 @@ class _SetRow extends StatefulWidget {
   final int index;
   final SetLog log;
   final String target;
+  final int? restSeconds;
+  final String restText;
   final VoidCallback onChanged, onDone;
   const _SetRow(
       {super.key,
       required this.index,
       required this.log,
       required this.target,
+      this.restSeconds,
+      this.restText = '',
       required this.onChanged,
       required this.onDone});
   @override
@@ -933,11 +1005,30 @@ class _SetRowState extends State<_SetRow> {
   late final _kg = TextEditingController(text: widget.log.kg == null ? '' : fmtKg(widget.log.kg!));
   late final _reps = TextEditingController(text: widget.log.reps);
 
+  String? _flash; // short confirmation shown under the row after ticking
+  Timer? _flashTimer;
+
   @override
   void dispose() {
+    _flashTimer?.cancel();
     _kg.dispose();
     _reps.dispose();
     super.dispose();
+  }
+
+  void _showFlash() {
+    final r = widget.restSeconds;
+    final msg = r != null
+        ? 'Rest ${r ~/ 60}:${(r % 60).toString().padLeft(2, '0')} started'
+        : widget.restText.toLowerCase().startsWith('none')
+            ? 'No rest: go to the next exercise'
+            : null;
+    if (msg == null) return;
+    _flashTimer?.cancel();
+    setState(() => _flash = msg);
+    _flashTimer = Timer(const Duration(milliseconds: 2800), () {
+      if (mounted) setState(() => _flash = null);
+    });
   }
 
   void _toggle() {
@@ -951,6 +1042,10 @@ class _SetRowState extends State<_SetRow> {
       }
       HapticFeedback.lightImpact();
       widget.onDone();
+      _showFlash();
+    } else {
+      _flashTimer?.cancel();
+      _flash = null;
     }
     widget.onChanged();
   }
@@ -960,7 +1055,7 @@ class _SetRowState extends State<_SetRow> {
     final log = widget.log;
     final short = widget.target.length <= 12;
     final fieldStyle = numeral(20, w: FontWeight.w600);
-    return Padding(
+    final row = Padding(
       padding: const EdgeInsets.symmetric(vertical: 3),
       child: Row(
         children: [
@@ -1022,6 +1117,27 @@ class _SetRowState extends State<_SetRow> {
           ),
         ],
       ),
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        row,
+        AnimatedSize(
+          duration: const Duration(milliseconds: 200),
+          child: _flash == null
+              ? const SizedBox(width: double.infinity)
+              : Padding(
+                  padding: const EdgeInsets.only(left: 30, bottom: 6),
+                  child: Row(children: [
+                    Icon(widget.restSeconds != null ? Icons.timer : Icons.arrow_downward,
+                        size: 15, color: C.green),
+                    const SizedBox(width: 6),
+                    Text(_flash!,
+                        style: const TextStyle(color: C.green, fontWeight: FontWeight.w600, fontSize: 13)),
+                  ]),
+                ),
+        ),
+      ],
     );
   }
 }

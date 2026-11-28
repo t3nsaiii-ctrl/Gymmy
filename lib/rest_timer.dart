@@ -51,7 +51,7 @@ class RestTimer extends ChangeNotifier with WidgetsBindingObserver {
     _end = DateTime.now().add(Duration(seconds: seconds));
     justFinished = false;
     _clearDone?.cancel();
-    HapticFeedback.selectionClick();
+    HapticFeedback.mediumImpact();
     RestNotifier.instance.ensurePermission();
     WakelockPlus.enable().catchError((_) {});
     _ticker?.cancel();
