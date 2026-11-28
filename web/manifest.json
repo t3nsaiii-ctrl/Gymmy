@@ -1,6 +1,6 @@
 {
-  "name": "Gym Tracker",
-  "short_name": "Gym Tracker",
+  "name": "Gymmy",
+  "short_name": "Gymmy",
   "start_url": ".",
   "display": "standalone",
   "background_color": "#181B1F",

@@ -33,7 +33,7 @@ class GymApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'Gym Tracker',
+      title: 'Gymmy',
       debugShowCheckedModeBanner: false,
       theme: buildTheme(),
       // On a wide screen (web on a computer) keep the phone-sized layout centred.

@@ -1,4 +1,4 @@
-# Gym Tracker
+# Gymmy
 
 Personal cross-platform (Flutter) gym tracker.
 

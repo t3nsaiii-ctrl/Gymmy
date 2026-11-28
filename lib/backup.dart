@@ -49,9 +49,9 @@ class RestoreSummary {
 Future<RestoreSummary> restoreBackup(Uint8List zip, AppStore store, ProgramStore prog) async {
   final arch = ZipDecoder().decodeBytes(zip);
   final dataFile = arch.findFile('data.json');
-  if (dataFile == null) throw const FormatException('This file is not a Gym Tracker backup.');
+  if (dataFile == null) throw const FormatException('This file is not a Gymmy backup.');
   final meta = jsonDecode(utf8.decode(dataFile.content)) as Map<String, dynamic>;
-  if (meta['app'] != _appId) throw const FormatException('This file is not a Gym Tracker backup.');
+  if (meta['app'] != _appId) throw const FormatException('This file is not a Gymmy backup.');
 
   final prefs = await SharedPreferences.getInstance();
   for (final k in ['workouts', 'weights', 'restSeconds', 'goalWeight', 'getlean_logs']) {
@@ -121,11 +121,11 @@ class _BackupSheetState extends State<_BackupSheet> {
     });
     try {
       final bytes = await buildBackup(widget.store);
-      final name = 'gym-tracker-backup-${DateFormat('yyyy-MM-dd').format(DateTime.now())}.zip';
+      final name = 'gymmy-backup-${DateFormat('yyyy-MM-dd').format(DateTime.now())}.zip';
       final res = await SharePlus.instance.share(ShareParams(
         files: [XFile.fromData(bytes, mimeType: 'application/zip', name: name)],
         fileNameOverrides: [name],
-        title: 'Gym Tracker backup',
+        title: 'Gymmy backup',
         downloadFallbackEnabled: true,
       ));
       if (res.status != ShareResultStatus.dismissed) widget.store.markBackedUp();
