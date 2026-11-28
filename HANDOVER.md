@@ -1,7 +1,7 @@
 # HANDOVER: read this first
 
 > For any AI assistant (Gemini, Claude, Copilot…) or developer picking up **Gymmy**.
-> Read this whole file before changing anything. Last updated: 28 Nov 2026, app version **2.0.0 (versionCode 2011)**.
+> Read this whole file before changing anything. Last updated: 28 Nov 2026, app version **2.1.0 (versionCode 2013)**.
 
 ---
 
@@ -68,7 +68,7 @@ To release: commit code to `main`, then replace `Gymmy.apk` on `downloads`, upda
 | `main.dart` | App start, theme, 4-tab shell, loads stores, inits notifications, phone-width layout on wide screens. |
 | `theme.dart` | Design tokens `C` (colours), fonts, `buildTheme()`, `numeral()` text style, `SectionTitle`, `PlateDot`. |
 | `program.dart` | Program model: `ProgramMeta` (per-program settings) + `programs` list, `ProgDay/ProgGroup/ProgExercise`, logs (`DayLog`, `SetLog`), `ProgramStore` (one program), `Programs` (all + active). Rest/sets/reps parsing. |
-| `program_page.dart` | Program home (hero, wave/phase bar, next workout, check-in prompt, main-lift charts, schedule grid, program switcher, guide sheet) and the workout screen (`ProgramDayPage`, rest bar `_MiniTimer`, exercise cards, set rows, round markers). |
+| `program_page.dart` | Program home (hero, wave/phase bar, next workout, `_TodayShortcuts` weigh-in/photos row, `_WeekSummary`, main-lift charts, schedule grid, program switcher, guide sheet) and the workout screen (`ProgramDayPage`, rest bar `_MiniTimer`, exercise cards, set rows, round markers). |
 | `rest_timer.dart` | `RestTimer` (wall-clock based, wakelock, finish alert, app-lifecycle → notification) and the Free-log `RestTimerCard`. |
 | `notifications.dart` | `RestNotifier`: all system notifications. IDs: `1001` rest over, `2000–2006` next 7 morning weigh-ins (re-synced on app open/resume, weight logged, setting change; today skipped once logged), `3001` photo check-in (cancelled when a photo is saved). Channels `rest_timer`, `reminders`. |
 | `feel_notes.dart` | `FeelAndNotes` widget: 1–6 emoji scale + notes box; `feelScale`, `feelEmoji()`. |
@@ -117,7 +117,7 @@ Dark graphite base with Olympic bumper-plate accents, each with a fixed meaning:
 
 ## 9. History (most recent first)
 
-2.0.0 new app ID `app.gymmy.tracker` (personal details removed; one-time reinstall) · 1.4.0 weight pre-fill + progression nudge, weekly summary, weigh-in and photo reminders · 1.3.1 branding (launch screen, logo by program name) and rest bar back on top · 1.3.0 notes + feel rating · 1.2.2 clear rest-started feedback · 1.2.1 icon D1 · 1.2.0 background "Rest over" notification · 1.1.2 clearer rest finish · 1.1.x Ascension + program switcher, icons · 1.0 Get Lean, weight graph, progress photos, timeline, backup, redesign. Earlier fixes: photos never listed (ID parsing), stale-download mix-ups (always verify the APK version).
+2.1.0 compact Program home: always-visible shortcuts (today's weigh-in, photo check-in) replace the occasional check-in card; slimmer weekly summary · 2.0.1 weekly summary week strip · 2.0.0 new app ID `app.gymmy.tracker` (personal details removed; one-time reinstall) · 1.4.0 weight pre-fill + progression nudge, weekly summary, weigh-in and photo reminders · 1.3.1 branding (launch screen, logo by program name) and rest bar back on top · 1.3.0 notes + feel rating · 1.2.2 clear rest-started feedback · 1.2.1 icon D1 · 1.2.0 background "Rest over" notification · 1.1.2 clearer rest finish · 1.1.x Ascension + program switcher, icons · 1.0 Get Lean, weight graph, progress photos, timeline, backup, redesign. Earlier fixes: photos never listed (ID parsing), stale-download mix-ups (always verify the APK version).
 
 ## 10. Ideas the user may ask for next
 

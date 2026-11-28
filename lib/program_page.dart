@@ -13,16 +13,27 @@ import 'rest_timer.dart';
 import 'store.dart';
 import 'theme.dart';
 
-
 class ProgramPage extends StatelessWidget {
   final AppStore store;
   final Programs progs;
   final RestTimer timer;
   final ValueChanged<int> goToTab;
-  const ProgramPage({super.key, required this.store, required this.progs, required this.timer, required this.goToTab});
+  const ProgramPage({
+    super.key,
+    required this.store,
+    required this.progs,
+    required this.timer,
+    required this.goToTab,
+  });
 
-  void _open(BuildContext context, ProgramStore prog, ProgDay d) => Navigator.push(context,
-      MaterialPageRoute(builder: (_) => ProgramDayPage(prog: prog, day: d, timer: timer, store: store)));
+  void _open(BuildContext context, ProgramStore prog, ProgDay d) =>
+      Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) =>
+              ProgramDayPage(prog: prog, day: d, timer: timer, store: store),
+        ),
+      );
 
   Future<void> _menu(BuildContext context, ProgramStore prog, String v) async {
     if (v == 'guide') showGuide(context, prog.meta);
@@ -34,10 +45,17 @@ class ProgramPage extends StatelessWidget {
         builder: (ctx) => AlertDialog(
           title: const Text('Reset program?'),
           content: Text(
-              'This clears every logged set and completed day in ${prog.meta.title}. Your other programs, weight log and photos stay.'),
+            'This clears every logged set and completed day in ${prog.meta.title}. Your other programs, weight log and photos stay.',
+          ),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
-            FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Reset program')),
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('Reset program'),
+            ),
           ],
         ),
       );
@@ -66,7 +84,9 @@ class ProgramPage extends StatelessWidget {
                   color: p == progs.active ? C.steel : C.mat,
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(16),
-                    side: p == progs.active ? const BorderSide(color: C.red, width: 2) : BorderSide.none,
+                    side: p == progs.active
+                        ? const BorderSide(color: C.red, width: 2)
+                        : BorderSide.none,
                   ),
                   child: InkWell(
                     borderRadius: BorderRadius.circular(16),
@@ -76,25 +96,38 @@ class ProgramPage extends StatelessWidget {
                     },
                     child: Padding(
                       padding: const EdgeInsets.all(16),
-                      child: Row(children: [
-                        Expanded(
-                          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                            Text(p.meta.title, style: numeral(26)),
-                            const SizedBox(height: 2),
-                            Text(p.meta.summary, style: tt.bodySmall),
-                            const SizedBox(height: 10),
-                            LinearProgressIndicator(
-                                value: p.completedCount / p.totalDays,
-                                minHeight: 6,
-                                borderRadius: BorderRadius.circular(3)),
-                            const SizedBox(height: 4),
-                            Text('${p.completedCount} of ${p.totalDays} workouts done', style: tt.labelSmall),
-                          ]),
-                        ),
-                        const SizedBox(width: 12),
-                        Icon(p == progs.active ? Icons.check_circle : Icons.circle_outlined,
-                            color: p == progs.active ? C.red : C.dust),
-                      ]),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(p.meta.title, style: numeral(26)),
+                                const SizedBox(height: 2),
+                                Text(p.meta.summary, style: tt.bodySmall),
+                                const SizedBox(height: 10),
+                                LinearProgressIndicator(
+                                  value: p.completedCount / p.totalDays,
+                                  minHeight: 6,
+                                  borderRadius: BorderRadius.circular(3),
+                                ),
+                                const SizedBox(height: 4),
+                                Text(
+                                  '${p.completedCount} of ${p.totalDays} workouts done',
+                                  style: tt.labelSmall,
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Icon(
+                            p == progs.active
+                                ? Icons.check_circle
+                                : Icons.circle_outlined,
+                            color: p == progs.active ? C.red : C.dust,
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                 ),
@@ -118,33 +151,53 @@ class ProgramPage extends StatelessWidget {
         final next = prog.nextDay;
         final done = prog.completedCount;
         final wave = next == null ? prog.blockCount : prog.blockOf(next.week);
-        final latestPhotos = store.checkIns().isEmpty ? null : store.checkIns().first.date;
-        final photosRecent = latestPhotos != null && DateTime.now().difference(latestPhotos).inDays < 4;
-        final checkpoint = !photosRecent &&
-            (next == null || (next.day == 1 && (next.week - 1) % meta.weeksPerBlock == 0));
+        final latestPhotos = store.checkIns().isEmpty
+            ? null
+            : store.checkIns().first.date;
+        final photosRecent =
+            latestPhotos != null &&
+            DateTime.now().difference(latestPhotos).inDays < 4;
+        final checkpoint =
+            !photosRecent &&
+            (next == null ||
+                (next.day == 1 && (next.week - 1) % meta.weeksPerBlock == 0));
         return Scaffold(
           appBar: AppBar(
             title: InkWell(
               onTap: () => _pickProgram(context),
               borderRadius: BorderRadius.circular(8),
-              child: Row(mainAxisSize: MainAxisSize.min, children: [
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(8),
-                  child: Image.asset('assets/icon/mark.png', width: 30, height: 30, semanticLabel: 'Gymmy'),
-                ),
-                const SizedBox(width: 10),
-                Text(meta.title),
-                const SizedBox(width: 4),
-                const Icon(Icons.expand_more, color: C.dust),
-              ]),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(8),
+                    child: Image.asset(
+                      'assets/icon/mark.png',
+                      width: 30,
+                      height: 30,
+                      semanticLabel: 'Gymmy',
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Text(meta.title),
+                  const SizedBox(width: 4),
+                  const Icon(Icons.expand_more, color: C.dust),
+                ],
+              ),
             ),
             actions: [
               PopupMenuButton<String>(
                 onSelected: (v) => _menu(context, prog, v),
                 itemBuilder: (_) => const [
                   PopupMenuItem(value: 'switch', child: Text('Switch program')),
-                  PopupMenuItem(value: 'guide', child: Text('How to read the program')),
-                  PopupMenuItem(value: 'backup', child: Text('Backup and restore')),
+                  PopupMenuItem(
+                    value: 'guide',
+                    child: Text('How to read the program'),
+                  ),
+                  PopupMenuItem(
+                    value: 'backup',
+                    child: Text('Backup and restore'),
+                  ),
                   PopupMenuItem(value: 'reset', child: Text('Reset program')),
                 ],
               ),
@@ -157,65 +210,97 @@ class ProgramPage extends StatelessWidget {
               Row(
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
-                  Text(next == null ? 'Done' : 'Week ${next.week}', style: numeral(64)),
+                  Flexible(
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.bottomLeft,
+                      child: Text(
+                        next == null ? 'Done' : 'Week ${next.week}',
+                        style: numeral(56),
+                      ),
+                    ),
+                  ),
                   Padding(
                     padding: const EdgeInsets.only(left: 8, bottom: 6),
-                    child: Text(next == null ? 'all ${prog.weeks.length} weeks' : 'of ${prog.weeks.length}',
-                        style: numeral(24, color: C.dust, w: FontWeight.w600)),
+                    child: Text(
+                      next == null
+                          ? 'all ${prog.weeks.length} weeks'
+                          : 'of ${prog.weeks.length}',
+                      style: numeral(24, color: C.dust, w: FontWeight.w600),
+                    ),
                   ),
                   const Spacer(),
                   Padding(
                     padding: const EdgeInsets.only(bottom: 6),
-                    child: Text('$done/${prog.totalDays}', style: numeral(24, w: FontWeight.w600)),
+                    child: Text(
+                      '$done/${prog.totalDays}',
+                      style: numeral(24, w: FontWeight.w600),
+                    ),
                   ),
                 ],
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: 10),
               _WaveBar(prog: prog),
-              const SizedBox(height: 16),
+              const SizedBox(height: 12),
               if (next != null)
                 _NextWorkout(day: next, onTap: () => _open(context, prog, next))
               else
-                Text('You finished the program. Take your final photos and compare them with week 1.',
-                    style: tt.bodyLarge),
-
-              if (checkpoint) ...[
-                const SizedBox(height: 12),
-                _Checkpoint(
-                  title: next == null
-                      ? 'Final check-in'
-                      : next.week == 1
-                          ? 'Before you start'
-                          : '${meta.blockName} ${prog.blockOf(next.week)} check-in',
-                  onPhotos: () => goToTab(3),
-                  onWeight: () => goToTab(2),
+                Text(
+                  'You finished the program. Take your final photos and compare them with week 1.',
+                  style: tt.bodyLarge,
                 ),
-              ],
 
-              const SizedBox(height: 12),
+              const SizedBox(height: 10),
+              _TodayShortcuts(
+                store: store,
+                photosDue: checkpoint,
+                photosDueLabel: next == null
+                    ? 'Final photos due'
+                    : next.week == 1
+                    ? 'Starting photos due'
+                    : '${meta.blockName} ${prog.blockOf(next.week)} photos due',
+                onWeight: () => goToTab(2),
+                onPhotos: () => goToTab(3),
+              ),
+              const SizedBox(height: 10),
               _WeekSummary(store: store, progs: progs),
 
               SectionTitle('${meta.blockName} $wave'),
-              Text(meta.focus[wave] ?? '', style: tt.bodyMedium?.copyWith(color: C.dust)),
+              Text(
+                meta.focus[wave] ?? '',
+                style: tt.bodyMedium?.copyWith(color: C.dust),
+              ),
 
               const SectionTitle('Main lifts'),
               _KeyLifts(prog: prog),
 
-              SectionTitle('Schedule',
-                  trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+              SectionTitle(
+                'Schedule',
+                trailing: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
                     const PlateDot(C.green, size: 8),
                     const SizedBox(width: 4),
                     Text('done', style: tt.labelSmall),
                     const SizedBox(width: 10),
                     Container(
-                        width: 9,
-                        height: 9,
-                        decoration: BoxDecoration(
-                            shape: BoxShape.circle, border: Border.all(color: C.red, width: 2))),
+                      width: 9,
+                      height: 9,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        border: Border.all(color: C.red, width: 2),
+                      ),
+                    ),
                     const SizedBox(width: 4),
                     Text('next', style: tt.labelSmall),
-                  ])),
-              _ScheduleGrid(prog: prog, next: next, onOpen: (d) => _open(context, prog, d)),
+                  ],
+                ),
+              ),
+              _ScheduleGrid(
+                prog: prog,
+                next: next,
+                onOpen: (d) => _open(context, prog, d),
+              ),
             ],
           ),
         );
@@ -253,7 +338,10 @@ class _WeekSummary extends StatelessWidget {
 
   double? _avgWeight(DateTime from, DateTime to) {
     final v = store.weights.entries
-        .where((e) => !parseDay(e.key).isBefore(from) && parseDay(e.key).isBefore(to))
+        .where(
+          (e) =>
+              !parseDay(e.key).isBefore(from) && parseDay(e.key).isBefore(to),
+        )
         .map((e) => e.value)
         .toList();
     return v.isEmpty ? null : v.reduce((a, b) => a + b) / v.length;
@@ -267,7 +355,8 @@ class _WeekSummary extends StatelessWidget {
       for (final l in p.logs.values) {
         if (l.completed == null) continue;
         trained.add(l.completed!);
-        if (l.feel != null) feels.putIfAbsent(l.completed!, () => []).add(l.feel!);
+        if (l.feel != null)
+          feels.putIfAbsent(l.completed!, () => []).add(l.feel!);
       }
     }
     store.workouts.forEach((k, v) {
@@ -283,9 +372,11 @@ class _WeekSummary extends StatelessWidget {
           final f = feels[k];
           return (
             trained: trained.contains(k) || f != null,
-            feel: f == null ? null : (f.reduce((a, b) => a + b) / f.length).round(),
+            feel: f == null
+                ? null
+                : (f.reduce((a, b) => a + b) / f.length).round(),
           );
-        }()
+        }(),
     ];
   }
 
@@ -311,83 +402,134 @@ class _WeekSummary extends StatelessWidget {
       ws = ws.subtract(const Duration(days: 7));
     }
 
-    Widget stat(String value, String label, {Color color = C.chalk}) => Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+    // Compact inline stat: big number with its label beside it.
+    Widget stat(String value, String label, {Color color = C.chalk}) =>
+        Expanded(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.baseline,
+            textBaseline: TextBaseline.alphabetic,
             children: [
-              Text(value, style: numeral(26, color: color), maxLines: 1),
-              const SizedBox(height: 2),
-              Text(label, style: tt.labelSmall),
+              Text(value, style: numeral(22, color: color), maxLines: 1),
+              const SizedBox(width: 5),
+              Flexible(child: Text(label, style: tt.labelSmall, maxLines: 2)),
             ],
           ),
         );
 
     const letters = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
-    const names = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+    const names = [
+      'Monday',
+      'Tuesday',
+      'Wednesday',
+      'Thursday',
+      'Friday',
+      'Saturday',
+      'Sunday',
+    ];
     final fmt = DateFormat('d MMM');
     return Container(
-      padding: const EdgeInsets.fromLTRB(16, 12, 14, 14),
-      decoration: BoxDecoration(color: C.mat, borderRadius: BorderRadius.circular(16)),
+      padding: const EdgeInsets.fromLTRB(14, 10, 12, 12),
+      decoration: BoxDecoration(
+        color: C.mat,
+        borderRadius: BorderRadius.circular(16),
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(children: [
-            Text('This week', style: tt.titleMedium),
-            const Spacer(),
-            Text('${fmt.format(start)} – ${fmt.format(end.subtract(const Duration(days: 1)))}',
-                style: tt.labelSmall),
-          ]),
-          const SizedBox(height: 12),
+          Row(
+            children: [
+              Text('This week', style: tt.titleMedium),
+              const Spacer(),
+              Text(
+                '${fmt.format(start)} – ${fmt.format(end.subtract(const Duration(days: 1)))}',
+                style: tt.labelSmall,
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
           // Mon–Sun: training days show how they felt (or a tick), today has a red ring.
           Row(
             children: [
               for (var i = 0; i < 7; i++)
                 Expanded(
                   child: Semantics(
-                    label: '${names[i]}${week[i].trained ? ', trained' : ''}'
+                    label:
+                        '${names[i]}${week[i].trained ? ', trained' : ''}'
                         '${week[i].feel != null ? ', felt ${feelScale[week[i].feel! - 1].$2}' : ''}'
                         '${i == todayIdx ? ', today' : ''}',
-                    child: Column(children: [
-                      Container(
-                        width: 40,
-                        height: 40,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: week[i].trained ? C.steel : Colors.transparent,
-                          border: Border.all(
-                            color: i == todayIdx ? C.red : (week[i].trained ? C.green : C.rim),
-                            width: i == todayIdx ? 2.5 : 1.5,
+                    child: Column(
+                      children: [
+                        Container(
+                          width: 32,
+                          height: 32,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: week[i].trained
+                                ? C.steel
+                                : Colors.transparent,
+                            border: Border.all(
+                              color: i == todayIdx
+                                  ? C.red
+                                  : (week[i].trained ? C.green : C.rim),
+                              width: i == todayIdx ? 2.5 : 1.5,
+                            ),
+                          ),
+                          alignment: Alignment.center,
+                          child: !week[i].trained
+                              ? null
+                              : week[i].feel != null
+                              ? Text(
+                                  feelEmoji(week[i].feel)!,
+                                  style: const TextStyle(fontSize: 16),
+                                )
+                              : const Icon(
+                                  Icons.check,
+                                  color: C.green,
+                                  size: 15,
+                                ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          letters[i],
+                          style: tt.labelSmall?.copyWith(
+                            color: i == todayIdx ? C.chalk : C.dust,
+                            fontWeight: i == todayIdx ? FontWeight.w600 : null,
                           ),
                         ),
-                        alignment: Alignment.center,
-                        child: !week[i].trained
-                            ? null
-                            : week[i].feel != null
-                                ? Text(feelEmoji(week[i].feel)!, style: const TextStyle(fontSize: 20))
-                                : const Icon(Icons.check, color: C.green, size: 18),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(letters[i],
-                          style: tt.labelSmall?.copyWith(
-                              color: i == todayIdx ? C.chalk : C.dust,
-                              fontWeight: i == todayIdx ? FontWeight.w600 : null)),
-                    ]),
+                      ],
+                    ),
                   ),
                 ),
             ],
           ),
-          const SizedBox(height: 12),
-          Row(children: [
-            stat('$workouts', workouts == 1 ? 'Workout' : 'Workouts'),
-            stat(
-              change == null
-                  ? '–'
-                  : '${change > 0 ? '+' : change < 0 ? '−' : ''}${change.abs().toStringAsFixed(1)}',
-              change == null ? 'Weight vs last wk' : 'kg vs last wk',
-              color: change == null ? C.chalk : (change < 0 ? C.green : change > 0 ? C.yellow : C.chalk),
-            ),
-            stat(streak == 0 ? '–' : '$streak', 'Week streak', color: streak > 0 ? C.red : C.chalk),
-          ]),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              stat('$workouts', workouts == 1 ? 'workout' : 'workouts'),
+              stat(
+                change == null
+                    ? '–'
+                    : '${change > 0
+                          ? '+'
+                          : change < 0
+                          ? '−'
+                          : ''}${change.abs().toStringAsFixed(1)}',
+                change == null ? 'kg vs last wk' : 'kg vs last wk',
+                color: change == null
+                    ? C.chalk
+                    : (change < 0
+                          ? C.green
+                          : change > 0
+                          ? C.yellow
+                          : C.chalk),
+              ),
+              stat(
+                streak == 0 ? '–' : '$streak',
+                streak == 1 ? 'week streak' : 'week streak',
+                color: streak > 0 ? C.red : C.chalk,
+              ),
+            ],
+          ),
         ],
       ),
     );
@@ -406,17 +548,26 @@ class _WaveBar extends StatelessWidget {
           Expanded(
             child: Container(
               height: 10,
-              decoration: BoxDecoration(color: C.steel, borderRadius: BorderRadius.circular(3)),
+              decoration: BoxDecoration(
+                color: C.steel,
+                borderRadius: BorderRadius.circular(3),
+              ),
               alignment: Alignment.centerLeft,
               child: FractionallySizedBox(
-                widthFactor: prog.weeks[w].where(prog.isDone).length / prog.weeks[w].length,
+                widthFactor:
+                    prog.weeks[w].where(prog.isDone).length /
+                    prog.weeks[w].length,
                 child: Container(
-                    decoration:
-                        BoxDecoration(color: C.red, borderRadius: BorderRadius.circular(3))),
+                  decoration: BoxDecoration(
+                    color: C.red,
+                    borderRadius: BorderRadius.circular(3),
+                  ),
+                ),
               ),
             ),
           ),
-          if (w < prog.weeks.length - 1) SizedBox(width: (w + 1) % prog.meta.weeksPerBlock == 0 ? 10 : 3),
+          if (w < prog.weeks.length - 1)
+            SizedBox(width: (w + 1) % prog.meta.weeksPerBlock == 0 ? 10 : 3),
         ],
       ],
     );
@@ -442,29 +593,44 @@ class _NextWorkout extends StatelessWidget {
         onTap: onTap,
         borderRadius: BorderRadius.circular(20),
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 16, 16, 18),
+          padding: const EdgeInsets.fromLTRB(18, 14, 14, 14),
           child: Row(
             children: [
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('Next workout, day ${day.day}',
-                        style: const TextStyle(color: Colors.white70, fontWeight: FontWeight.w500)),
-                    Text(day.name, style: numeral(40, color: Colors.white)),
+                    Text(
+                      'Next workout, day ${day.day}',
+                      style: const TextStyle(
+                        color: Colors.white70,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                    Text(day.name, style: numeral(36, color: Colors.white)),
                     const SizedBox(height: 4),
                     Text(
-                      [if (mainLift != null) mainLift, '$exercises exercises'].join(', '),
+                      [
+                        if (mainLift != null) mainLift,
+                        '$exercises exercises',
+                      ].join(', '),
                       style: const TextStyle(color: Colors.white),
                     ),
                   ],
                 ),
               ),
               Container(
-                width: 56,
-                height: 56,
-                decoration: const BoxDecoration(color: Colors.white, shape: BoxShape.circle),
-                child: const Icon(Icons.play_arrow_rounded, color: C.red, size: 34),
+                width: 52,
+                height: 52,
+                decoration: const BoxDecoration(
+                  color: Colors.white,
+                  shape: BoxShape.circle,
+                ),
+                child: const Icon(
+                  Icons.play_arrow_rounded,
+                  color: C.red,
+                  size: 32,
+                ),
               ),
             ],
           ),
@@ -474,41 +640,120 @@ class _NextWorkout extends StatelessWidget {
   }
 }
 
-class _Checkpoint extends StatelessWidget {
-  final String title;
-  final VoidCallback onPhotos, onWeight;
-  const _Checkpoint({required this.title, required this.onPhotos, required this.onWeight});
+/// Two slim shortcuts under the next workout: today's weigh-in and progress photos.
+/// Each is highlighted when something is due, and jumps to its tab.
+class _TodayShortcuts extends StatelessWidget {
+  final AppStore store;
+  final bool photosDue;
+  final String photosDueLabel;
+  final VoidCallback onWeight, onPhotos;
+  const _TodayShortcuts({
+    required this.store,
+    required this.photosDue,
+    required this.photosDueLabel,
+    required this.onWeight,
+    required this.onPhotos,
+  });
+
   @override
   Widget build(BuildContext context) {
-    final tt = Theme.of(context).textTheme;
-    return Container(
-      padding: const EdgeInsets.fromLTRB(16, 14, 12, 8),
-      decoration: BoxDecoration(
-        color: C.mat,
-        borderRadius: BorderRadius.circular(16),
-        border: const Border(left: BorderSide(color: C.green, width: 4)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(title, style: tt.titleMedium),
-          const SizedBox(height: 2),
-          Text('Take progress photos and log a morning weight so you have a comparison point.',
-              style: tt.bodySmall),
-          Row(children: [
-            TextButton.icon(
-                onPressed: onPhotos,
-                icon: const Icon(Icons.photo_camera, color: C.green, size: 18),
-                label: const Text('Take photos')),
-            TextButton.icon(
-                onPressed: onWeight,
-                icon: const Icon(Icons.monitor_weight, color: C.yellow, size: 18),
-                label: const Text('Log weight')),
-          ]),
-        ],
-      ),
+    final today = store.weights[dayKey(DateTime.now())];
+    final latest = store.checkIns().isEmpty
+        ? null
+        : store.checkIns().first.date;
+    final days = latest == null
+        ? null
+        : DateTime.now().difference(latest).inDays;
+    final photoText = photosDue
+        ? 'Check-in due'
+        : days == null
+        ? 'No photos yet'
+        : days == 0
+        ? 'Photos today'
+        : 'Photos ${days}d ago';
+    return Row(
+      children: [
+        Expanded(
+          child: _Shortcut(
+            icon: today == null
+                ? Icons.monitor_weight_outlined
+                : Icons.check_circle,
+            iconColor: today == null ? C.yellow : C.green,
+            text: today == null ? 'Log weight' : '${fmtKg(today)} kg today',
+            due: today == null,
+            dueColor: C.yellow,
+            onTap: onWeight,
+          ),
+        ),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Tooltip(
+            message: photosDue ? photosDueLabel : 'Progress photos',
+            child: _Shortcut(
+              icon: Icons.photo_camera_outlined,
+              iconColor: photosDue ? C.green : C.dust,
+              text: photoText,
+              due: photosDue,
+              dueColor: C.green,
+              onTap: onPhotos,
+            ),
+          ),
+        ),
+      ],
     );
   }
+}
+
+class _Shortcut extends StatelessWidget {
+  final IconData icon;
+  final Color iconColor, dueColor;
+  final String text;
+  final bool due;
+  final VoidCallback onTap;
+  const _Shortcut({
+    required this.icon,
+    required this.iconColor,
+    required this.text,
+    required this.due,
+    required this.dueColor,
+    required this.onTap,
+  });
+  @override
+  Widget build(BuildContext context) => Material(
+    color: C.mat,
+    shape: RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(14),
+      side: due
+          ? BorderSide(color: dueColor.withValues(alpha: 0.8), width: 1.5)
+          : BorderSide.none,
+    ),
+    child: InkWell(
+      borderRadius: BorderRadius.circular(14),
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+        child: Row(
+          children: [
+            Icon(icon, size: 20, color: iconColor),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                text,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontWeight: FontWeight.w600,
+                  fontSize: 13.5,
+                  color: due ? C.chalk : C.dust,
+                ),
+              ),
+            ),
+            const Icon(Icons.chevron_right, size: 18, color: C.dust),
+          ],
+        ),
+      ),
+    ),
+  );
 }
 
 class _KeyLifts extends StatelessWidget {
@@ -520,51 +765,89 @@ class _KeyLifts extends StatelessWidget {
     final tiles = <Widget>[];
     prog.meta.keyLifts.forEach((label, names) {
       final series = prog.topWeightByWeek(names);
-      final logged = [for (final v in series) if (v != null) v];
+      final logged = [
+        for (final v in series)
+          if (v != null) v,
+      ];
       final best = logged.isEmpty ? null : logged.reduce(math.max);
       final diff = logged.length < 2 ? null : logged.last - logged.first;
-      tiles.add(Container(
-        padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
-        decoration: BoxDecoration(color: C.mat, borderRadius: BorderRadius.circular(14)),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(label, style: tt.labelMedium?.copyWith(color: C.dust)),
-            const SizedBox(height: 2),
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                Text(best == null ? '--' : fmtKg(best), style: numeral(32)),
-                const SizedBox(width: 4),
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 3),
-                  child: Text('kg', style: numeral(15, color: C.dust, w: FontWeight.w500)),
-                ),
-                const Spacer(),
-                if (diff != null)
+      tiles.add(
+        Container(
+          padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+          decoration: BoxDecoration(
+            color: C.mat,
+            borderRadius: BorderRadius.circular(14),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(label, style: tt.labelMedium?.copyWith(color: C.dust)),
+              const SizedBox(height: 2),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Text(best == null ? '--' : fmtKg(best), style: numeral(32)),
+                  const SizedBox(width: 4),
                   Padding(
                     padding: const EdgeInsets.only(bottom: 3),
-                    child: Text('${diff >= 0 ? '+' : '−'}${fmtKg(diff.abs())}',
-                        style: TextStyle(
-                            fontWeight: FontWeight.w600, color: diff > 0 ? C.green : C.dust)),
+                    child: Text(
+                      'kg',
+                      style: numeral(15, color: C.dust, w: FontWeight.w500),
+                    ),
                   ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            SizedBox(height: 26, child: CustomPaint(size: Size.infinite, painter: _Spark(series))),
+                  const Spacer(),
+                  if (diff != null)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 3),
+                      child: Text(
+                        '${diff >= 0 ? '+' : '−'}${fmtKg(diff.abs())}',
+                        style: TextStyle(
+                          fontWeight: FontWeight.w600,
+                          color: diff > 0 ? C.green : C.dust,
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              SizedBox(
+                height: 26,
+                child: CustomPaint(
+                  size: Size.infinite,
+                  painter: _Spark(series),
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    });
+    return Column(
+      children: [
+        Row(
+          children: [
+            Expanded(child: tiles[0]),
+            const SizedBox(width: 10),
+            Expanded(child: tiles[1]),
           ],
         ),
-      ));
-    });
-    return Column(children: [
-      Row(children: [Expanded(child: tiles[0]), const SizedBox(width: 10), Expanded(child: tiles[1])]),
-      const SizedBox(height: 10),
-      Row(children: [Expanded(child: tiles[2]), const SizedBox(width: 10), Expanded(child: tiles[3])]),
-      Padding(
-        padding: const EdgeInsets.only(top: 8, left: 4),
-        child: Text('Heaviest logged set each week, weeks 1–${prog.weeks.length}', style: tt.labelSmall),
-      ),
-    ]);
+        const SizedBox(height: 10),
+        Row(
+          children: [
+            Expanded(child: tiles[2]),
+            const SizedBox(width: 10),
+            Expanded(child: tiles[3]),
+          ],
+        ),
+        Padding(
+          padding: const EdgeInsets.only(top: 8, left: 4),
+          child: Text(
+            'Heaviest logged set each week, weeks 1–${prog.weeks.length}',
+            style: tt.labelSmall,
+          ),
+        ),
+      ],
+    );
   }
 }
 
@@ -578,26 +861,33 @@ class _Spark extends CustomPainter {
       final x = i / (v.length - 1) * s.width;
       canvas.drawCircle(Offset(x, s.height - 1.5), 1.5, Paint()..color = C.rim);
     }
-    final pts = [for (var i = 0; i < v.length; i++) if (v[i] != null) (i, v[i]!)];
+    final pts = [
+      for (var i = 0; i < v.length; i++)
+        if (v[i] != null) (i, v[i]!),
+    ];
     if (pts.isEmpty) return;
-    var lo = pts.map((p) => p.$2).reduce(math.min), hi = pts.map((p) => p.$2).reduce(math.max);
+    var lo = pts.map((p) => p.$2).reduce(math.min),
+        hi = pts.map((p) => p.$2).reduce(math.max);
     if (hi - lo < 1) {
       lo -= 1;
       hi += 1;
     }
-    Offset o((int, double) p) =>
-        Offset(p.$1 / (v.length - 1) * s.width, s.height - 6 - (p.$2 - lo) / (hi - lo) * (s.height - 10));
+    Offset o((int, double) p) => Offset(
+      p.$1 / (v.length - 1) * s.width,
+      s.height - 6 - (p.$2 - lo) / (hi - lo) * (s.height - 10),
+    );
     final path = Path()..moveTo(o(pts.first).dx, o(pts.first).dy);
     for (final p in pts.skip(1)) {
       path.lineTo(o(p).dx, o(p).dy);
     }
     canvas.drawPath(
-        path,
-        Paint()
-          ..color = C.red
-          ..strokeWidth = 2.5
-          ..style = PaintingStyle.stroke
-          ..strokeJoin = StrokeJoin.round);
+      path,
+      Paint()
+        ..color = C.red
+        ..strokeWidth = 2.5
+        ..style = PaintingStyle.stroke
+        ..strokeJoin = StrokeJoin.round,
+    );
     for (final p in pts) {
       canvas.drawCircle(o(p), 3, Paint()..color = C.red);
     }
@@ -611,7 +901,11 @@ class _ScheduleGrid extends StatelessWidget {
   final ProgramStore prog;
   final ProgDay? next;
   final ValueChanged<ProgDay> onOpen;
-  const _ScheduleGrid({required this.prog, required this.next, required this.onOpen});
+  const _ScheduleGrid({
+    required this.prog,
+    required this.next,
+    required this.onOpen,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -620,44 +914,65 @@ class _ScheduleGrid extends StatelessWidget {
     for (var w = 0; w < prog.weeks.length; w++) {
       final per = prog.meta.weeksPerBlock;
       if (w % per == 0) {
-        rows.add(Padding(
-          padding: EdgeInsets.only(top: w == 0 ? 0 : 14, bottom: 6, left: 2),
-          child: Text('${prog.meta.blockName} ${w ~/ per + 1}, weeks ${w + 1}–${(w + per).clamp(1, prog.weeks.length)}',
-              style: tt.labelMedium?.copyWith(color: C.dust)),
-        ));
+        rows.add(
+          Padding(
+            padding: EdgeInsets.only(top: w == 0 ? 0 : 14, bottom: 6, left: 2),
+            child: Text(
+              '${prog.meta.blockName} ${w ~/ per + 1}, weeks ${w + 1}–${(w + per).clamp(1, prog.weeks.length)}',
+              style: tt.labelMedium?.copyWith(color: C.dust),
+            ),
+          ),
+        );
       }
       final doneCount = prog.weeks[w].where(prog.isDone).length;
-      rows.add(Container(
-        margin: const EdgeInsets.only(bottom: 8),
-        padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
-        decoration: BoxDecoration(color: C.mat, borderRadius: BorderRadius.circular(14)),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(children: [
-              Text('Week ${w + 1}', style: numeral(20, w: FontWeight.w600)),
-              const Spacer(),
-              Text(doneCount == prog.weeks[w].length ? 'Complete' : '$doneCount of ${prog.weeks[w].length} done',
-                  style: tt.labelSmall?.copyWith(color: doneCount == prog.weeks[w].length ? C.green : C.dust)),
-            ]),
-            const SizedBox(height: 8),
-            Row(children: [
-              for (final d in prog.weeks[w]) ...[
-                Expanded(
-                  child: _DayCell(
-                    day: d,
-                    done: prog.isDone(d),
-                    isNext: next?.key == d.key,
-                    feel: prog.logs[d.key]?.feel,
-                    onTap: () => onOpen(d),
+      rows.add(
+        Container(
+          margin: const EdgeInsets.only(bottom: 8),
+          padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
+          decoration: BoxDecoration(
+            color: C.mat,
+            borderRadius: BorderRadius.circular(14),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Text('Week ${w + 1}', style: numeral(20, w: FontWeight.w600)),
+                  const Spacer(),
+                  Text(
+                    doneCount == prog.weeks[w].length
+                        ? 'Complete'
+                        : '$doneCount of ${prog.weeks[w].length} done',
+                    style: tt.labelSmall?.copyWith(
+                      color: doneCount == prog.weeks[w].length
+                          ? C.green
+                          : C.dust,
+                    ),
                   ),
-                ),
-                if (d.day < prog.weeks[w].length) const SizedBox(width: 6),
-              ],
-            ]),
-          ],
+                ],
+              ),
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  for (final d in prog.weeks[w]) ...[
+                    Expanded(
+                      child: _DayCell(
+                        day: d,
+                        done: prog.isDone(d),
+                        isNext: next?.key == d.key,
+                        feel: prog.logs[d.key]?.feel,
+                        onTap: () => onOpen(d),
+                      ),
+                    ),
+                    if (d.day < prog.weeks[w].length) const SizedBox(width: 6),
+                  ],
+                ],
+              ),
+            ],
+          ),
         ),
-      ));
+      );
     }
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: rows);
   }
@@ -668,19 +983,31 @@ class _DayCell extends StatelessWidget {
   final bool done, isNext;
   final int? feel;
   final VoidCallback onTap;
-  const _DayCell(
-      {required this.day, required this.done, required this.isNext, this.feel, required this.onTap});
+  const _DayCell({
+    required this.day,
+    required this.done,
+    required this.isNext,
+    this.feel,
+    required this.onTap,
+  });
   @override
   Widget build(BuildContext context) {
     final fg = done ? Colors.white : (isNext ? C.chalk : C.dust);
     return Semantics(
       button: true,
-      label: 'Week ${day.week} day ${day.day}, ${day.name}${done ? ', done' : isNext ? ', next' : ''}',
+      label:
+          'Week ${day.week} day ${day.day}, ${day.name}${done
+              ? ', done'
+              : isNext
+              ? ', next'
+              : ''}',
       child: Material(
         color: done ? C.green : C.steel,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(10),
-          side: isNext ? const BorderSide(color: C.red, width: 2.5) : BorderSide.none,
+          side: isNext
+              ? const BorderSide(color: C.red, width: 2.5)
+              : BorderSide.none,
         ),
         child: InkWell(
           onTap: onTap,
@@ -690,15 +1017,27 @@ class _DayCell extends StatelessWidget {
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Text('Day ${day.day}', style: TextStyle(fontSize: 10.5, color: fg.withValues(alpha: 0.8))),
+                Text(
+                  'Day ${day.day}',
+                  style: TextStyle(
+                    fontSize: 10.5,
+                    color: fg.withValues(alpha: 0.8),
+                  ),
+                ),
                 const SizedBox(height: 2),
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 4),
                   child: FittedBox(
                     fit: BoxFit.scaleDown,
-                    child: Text(day.name,
-                        maxLines: 1,
-                        style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600, color: fg)),
+                    child: Text(
+                      day.name,
+                      maxLines: 1,
+                      style: TextStyle(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w600,
+                        color: fg,
+                      ),
+                    ),
                   ),
                 ),
                 if (done && feelEmoji(feel) != null) ...[
@@ -709,7 +1048,14 @@ class _DayCell extends StatelessWidget {
                   const Icon(Icons.check, size: 14, color: Colors.white),
                 ] else if (isNext) ...[
                   const SizedBox(height: 2),
-                  Text('Next', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w600, color: C.red)),
+                  Text(
+                    'Next',
+                    style: TextStyle(
+                      fontSize: 10.5,
+                      fontWeight: FontWeight.w600,
+                      color: C.red,
+                    ),
+                  ),
                 ],
               ],
             ),
@@ -723,18 +1069,24 @@ class _DayCell extends StatelessWidget {
 void showGuide(BuildContext context, [ProgramMeta? meta]) {
   final tt = Theme.of(context).textTheme;
   Widget item(Color c, String title, String text) => Padding(
-        padding: const EdgeInsets.only(bottom: 14),
-        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Padding(padding: const EdgeInsets.only(top: 5), child: PlateDot(c)),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+    padding: const EdgeInsets.only(bottom: 14),
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(padding: const EdgeInsets.only(top: 5), child: PlateDot(c)),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
               Text(title, style: tt.titleSmall),
               Text(text, style: tt.bodyMedium?.copyWith(color: C.dust)),
-            ]),
+            ],
           ),
-        ]),
-      );
+        ),
+      ],
+    ),
+  );
   showModalBottomSheet(
     context: context,
     isScrollControlled: true,
@@ -742,17 +1094,36 @@ void showGuide(BuildContext context, [ProgramMeta? meta]) {
     builder: (_) => SafeArea(
       child: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text('How to read the program', style: tt.headlineSmall),
-          const SizedBox(height: 16),
-          item(C.green, 'Conditioning and warm-up', 'Get your heart rate up first, while you are fresh.'),
-          item(C.yellow, 'Prehab and core', 'Smaller stability and core work.'),
-          item(C.red, 'Main lifts', 'The big movements of the day. Start light and only add weight if your form holds.'),
-          item(C.blue, 'Supersets and circuits',
-              'Do one set of each exercise in order, take the listed rest, then repeat for the number of sets.'),
-          const Divider(height: 24),
-          for (final (t, x) in (meta ?? programs.first).guide) item(C.chalk, t, x),
-        ]),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('How to read the program', style: tt.headlineSmall),
+            const SizedBox(height: 16),
+            item(
+              C.green,
+              'Conditioning and warm-up',
+              'Get your heart rate up first, while you are fresh.',
+            ),
+            item(
+              C.yellow,
+              'Prehab and core',
+              'Smaller stability and core work.',
+            ),
+            item(
+              C.red,
+              'Main lifts',
+              'The big movements of the day. Start light and only add weight if your form holds.',
+            ),
+            item(
+              C.blue,
+              'Supersets and circuits',
+              'Do one set of each exercise in order, take the listed rest, then repeat for the number of sets.',
+            ),
+            const Divider(height: 24),
+            for (final (t, x) in (meta ?? programs.first).guide)
+              item(C.chalk, t, x),
+          ],
+        ),
       ),
     ),
   );
@@ -765,20 +1136,34 @@ class ProgramDayPage extends StatelessWidget {
   final ProgDay day;
   final RestTimer timer;
   final AppStore? store;
-  const ProgramDayPage({super.key, required this.prog, required this.day, required this.timer, this.store});
+  const ProgramDayPage({
+    super.key,
+    required this.prog,
+    required this.day,
+    required this.timer,
+    this.store,
+  });
 
   /// After the last workout of a wave/phase, remind about progress photos next morning.
   void _maybeRemindPhotos() {
     final next = prog.nextDay;
     if (next == null || next.week == 1 || next.day != 1) return;
     if ((next.week - 1) % prog.meta.weeksPerBlock != 0) return;
-    final latest = store?.checkIns().isNotEmpty == true ? store!.checkIns().first.date : null;
+    final latest = store?.checkIns().isNotEmpty == true
+        ? store!.checkIns().first.date
+        : null;
     if (latest != null && DateTime.now().difference(latest).inDays < 3) return;
     final mins = store?.weighReminderMinutes ?? 7 * 60 + 30;
     final now = DateTime.now();
-    final when = DateTime(now.year, now.month, now.day + 1).add(Duration(minutes: mins));
+    final when = DateTime(
+      now.year,
+      now.month,
+      now.day + 1,
+    ).add(Duration(minutes: mins));
     RestNotifier.instance.schedulePhotoReminder(
-        when, '${prog.meta.title} ${prog.meta.blockName} ${prog.blockOf(next.week)}');
+      when,
+      '${prog.meta.title} ${prog.meta.blockName} ${prog.blockOf(next.week)}',
+    );
   }
 
   @override
@@ -790,15 +1175,19 @@ class ProgramDayPage extends StatelessWidget {
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('Week ${day.week}, day ${day.day}', style: tt.labelMedium?.copyWith(color: C.dust)),
+            Text(
+              'Week ${day.week}, day ${day.day}',
+              style: tt.labelMedium?.copyWith(color: C.dust),
+            ),
             Text(day.name, style: numeral(32)),
           ],
         ),
         actions: [
           IconButton(
-              tooltip: 'How to read the program',
-              onPressed: () => showGuide(context, prog.meta),
-              icon: const Icon(Icons.help_outline)),
+            tooltip: 'How to read the program',
+            onPressed: () => showGuide(context, prog.meta),
+            icon: const Icon(Icons.help_outline),
+          ),
         ],
       ),
       body: Column(
@@ -816,12 +1205,13 @@ class ProgramDayPage extends StatelessWidget {
                       _GroupHeader(group: day.groups[g]),
                       for (var e = 0; e < day.groups[g].exercises.length; e++)
                         _ExerciseCard(
-                            prog: prog,
-                            day: day,
-                            g: g,
-                            e: e,
-                            timer: timer,
-                            color: C.group(day.groups[g].name)),
+                          prog: prog,
+                          day: day,
+                          g: g,
+                          e: e,
+                          timer: timer,
+                          color: C.group(day.groups[g].name),
+                        ),
                     ],
                     const SizedBox(height: 24),
                     FeelAndNotes(
@@ -835,12 +1225,18 @@ class ProgramDayPage extends StatelessWidget {
                     done
                         ? OutlinedButton.icon(
                             onPressed: () => prog.setCompleted(day, null),
-                            icon: const Icon(Icons.check_circle, color: C.green),
+                            icon: const Icon(
+                              Icons.check_circle,
+                              color: C.green,
+                            ),
                             label: Text(
-                                'Finished ${DateFormat('EEE d MMM').format(parseDay(prog.logs[day.key]!.completed!))}. Tap to undo'),
+                              'Finished ${DateFormat('EEE d MMM').format(parseDay(prog.logs[day.key]!.completed!))}. Tap to undo',
+                            ),
                           )
                         : FilledButton.icon(
-                            style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(56)),
+                            style: FilledButton.styleFrom(
+                              minimumSize: const Size.fromHeight(56),
+                            ),
                             onPressed: () {
                               prog.setCompleted(day, dayKey(DateTime.now()));
                               _maybeRemindPhotos();
@@ -872,23 +1268,32 @@ class _GroupHeader extends StatelessWidget {
     final n = group.exercises.length;
     final how = group.name.toLowerCase().startsWith('superset')
         ? 'Alternate these $n, then rest'
-        : group.name.toLowerCase().startsWith('circuit') || group.name.startsWith('Prehab')
-            ? (n > 1 ? 'Go through all $n in order, then rest' : null)
-            : null;
+        : group.name.toLowerCase().startsWith('circuit') ||
+              group.name.startsWith('Prehab')
+        ? (n > 1 ? 'Go through all $n in order, then rest' : null)
+        : null;
     return Padding(
       padding: const EdgeInsets.fromLTRB(2, 20, 2, 8),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(children: [
-            PlateDot(c, size: 12),
-            const SizedBox(width: 8),
-            Text(group.name, style: tt.titleLarge),
-            if (how != null) ...[
-              const SizedBox(width: 10),
-              Flexible(child: Text(how, style: tt.labelSmall, overflow: TextOverflow.ellipsis)),
+          Row(
+            children: [
+              PlateDot(c, size: 12),
+              const SizedBox(width: 8),
+              Text(group.name, style: tt.titleLarge),
+              if (how != null) ...[
+                const SizedBox(width: 10),
+                Flexible(
+                  child: Text(
+                    how,
+                    style: tt.labelSmall,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+              ],
             ],
-          ]),
+          ),
           if (group.note.isNotEmpty)
             Padding(
               padding: const EdgeInsets.only(top: 6, left: 20),
@@ -911,11 +1316,17 @@ class _MiniTimer extends StatelessWidget {
     return ListenableBuilder(
       listenable: timer,
       builder: (context, _) {
-        final state = timer.running ? 'run' : timer.justFinished ? 'done' : 'idle';
+        final state = timer.running
+            ? 'run'
+            : timer.justFinished
+            ? 'done'
+            : 'idle';
         Widget child;
         if (timer.running) {
           final secs = (timer.remaining.inMilliseconds / 1000).ceil();
-          final frac = timer.total == 0 ? 0.0 : timer.remaining.inMilliseconds / (timer.total * 1000);
+          final frac = timer.total == 0
+              ? 0.0
+              : timer.remaining.inMilliseconds / (timer.total * 1000);
           child = Container(
             key: const ValueKey('run'),
             color: const Color(0xFF3A1A1C),
@@ -930,28 +1341,36 @@ class _MiniTimer extends StatelessWidget {
                   ),
                 ),
                 Padding(
-                    padding: const EdgeInsets.fromLTRB(18, 12, 10, 12),
-                    child: Row(
-                      children: [
-                        const Icon(Icons.timer, color: Colors.white, size: 26),
-                        const SizedBox(width: 10),
-                        Column(
-                          mainAxisSize: MainAxisSize.min,
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            const Text('Resting',
-                                style: TextStyle(color: Colors.white70, fontSize: 12, fontWeight: FontWeight.w600)),
-                            Text('${secs ~/ 60}:${(secs % 60).toString().padLeft(2, '0')}',
-                                style: numeral(40, color: Colors.white)),
-                          ],
-                        ),
-                        const Spacer(),
-                        _BarButton(label: '+15s', onTap: () => timer.addTime(15)),
-                        const SizedBox(width: 8),
-                        _BarButton(label: 'Skip', onTap: timer.stop),
-                      ],
-                    ),
+                  padding: const EdgeInsets.fromLTRB(18, 12, 10, 12),
+                  child: Row(
+                    children: [
+                      const Icon(Icons.timer, color: Colors.white, size: 26),
+                      const SizedBox(width: 10),
+                      Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text(
+                            'Resting',
+                            style: TextStyle(
+                              color: Colors.white70,
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          Text(
+                            '${secs ~/ 60}:${(secs % 60).toString().padLeft(2, '0')}',
+                            style: numeral(40, color: Colors.white),
+                          ),
+                        ],
+                      ),
+                      const Spacer(),
+                      _BarButton(label: '+15s', onTap: () => timer.addTime(15)),
+                      const SizedBox(width: 8),
+                      _BarButton(label: 'Skip', onTap: timer.stop),
+                    ],
                   ),
+                ),
               ],
             ),
           );
@@ -962,17 +1381,25 @@ class _MiniTimer extends StatelessWidget {
             child: InkWell(
               onTap: timer.stop,
               child: Padding(
-                  padding: const EdgeInsets.fromLTRB(18, 16, 14, 16),
-                  child: Row(
-                    children: [
-                      const Icon(Icons.check_circle, color: Colors.white, size: 26),
-                      const SizedBox(width: 10),
-                      Expanded(
-                          child: Text('Rest over. Start your next set', style: numeral(26, color: Colors.white))),
-                      const Icon(Icons.close, color: Colors.white70, size: 20),
-                    ],
-                  ),
+                padding: const EdgeInsets.fromLTRB(18, 16, 14, 16),
+                child: Row(
+                  children: [
+                    const Icon(
+                      Icons.check_circle,
+                      color: Colors.white,
+                      size: 26,
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        'Rest over. Start your next set',
+                        style: numeral(26, color: Colors.white),
+                      ),
+                    ),
+                    const Icon(Icons.close, color: Colors.white70, size: 20),
+                  ],
                 ),
+              ),
             ),
           );
         } else {
@@ -980,32 +1407,40 @@ class _MiniTimer extends StatelessWidget {
             key: const ValueKey('idle'),
             color: C.mat,
             child: Padding(
-                padding: const EdgeInsets.fromLTRB(16, 6, 12, 6),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Text('Rest starts when you tick a set. Or start one:',
-                          style: Theme.of(context).textTheme.labelSmall),
+              padding: const EdgeInsets.fromLTRB(16, 6, 12, 6),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      'Rest starts when you tick a set. Or start one:',
+                      style: Theme.of(context).textTheme.labelSmall,
                     ),
-                    for (final s in [60, 75, 90])
-                      Padding(
-                        padding: const EdgeInsets.only(left: 6),
-                        child: ActionChip(
-                          visualDensity: VisualDensity.compact,
-                          label: Text('${s}s', style: const TextStyle(fontWeight: FontWeight.w600)),
-                          onPressed: () => timer.start(s),
+                  ),
+                  for (final s in [60, 75, 90])
+                    Padding(
+                      padding: const EdgeInsets.only(left: 6),
+                      child: ActionChip(
+                        visualDensity: VisualDensity.compact,
+                        label: Text(
+                          '${s}s',
+                          style: const TextStyle(fontWeight: FontWeight.w600),
                         ),
+                        onPressed: () => timer.start(s),
                       ),
-                  ],
-                ),
+                    ),
+                ],
               ),
+            ),
           );
         }
         return AnimatedSwitcher(
           duration: const Duration(milliseconds: 260),
           switchInCurve: Curves.easeOutCubic,
           transitionBuilder: (w, anim) => SlideTransition(
-            position: Tween(begin: const Offset(0, -1), end: Offset.zero).animate(anim),
+            position: Tween(
+              begin: const Offset(0, -1),
+              end: Offset.zero,
+            ).animate(anim),
             child: w,
           ),
           layoutBuilder: (current, previous) => Stack(
@@ -1025,17 +1460,24 @@ class _BarButton extends StatelessWidget {
   const _BarButton({required this.label, required this.onTap});
   @override
   Widget build(BuildContext context) => Material(
-        color: Colors.white.withValues(alpha: 0.18),
-        borderRadius: BorderRadius.circular(12),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(12),
-          onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-            child: Text(label, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 15)),
+    color: Colors.white.withValues(alpha: 0.18),
+    borderRadius: BorderRadius.circular(12),
+    child: InkWell(
+      borderRadius: BorderRadius.circular(12),
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        child: Text(
+          label,
+          style: const TextStyle(
+            color: Colors.white,
+            fontWeight: FontWeight.w600,
+            fontSize: 15,
           ),
         ),
-      );
+      ),
+    ),
+  );
 }
 
 class _ExerciseCard extends StatelessWidget {
@@ -1044,13 +1486,14 @@ class _ExerciseCard extends StatelessWidget {
   final int g, e;
   final RestTimer timer;
   final Color color;
-  const _ExerciseCard(
-      {required this.prog,
-      required this.day,
-      required this.g,
-      required this.e,
-      required this.timer,
-      required this.color});
+  const _ExerciseCard({
+    required this.prog,
+    required this.day,
+    required this.g,
+    required this.e,
+    required this.timer,
+    required this.color,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -1066,52 +1509,71 @@ class _ExerciseCard extends StatelessWidget {
     }
 
     final suggest = _progressionSuggestion(ex, prev?.sets);
-    final showNudge = suggest != null &&
+    final showNudge =
+        suggest != null &&
         sets.any((s) => s.kg == null) &&
         !sets.any((s) => s.kg != null && s.kg! >= suggest);
     final rest = ex.restSeconds;
     final allDone = sets.every((s) => s.done);
     final gname = day.groups[g].name.toLowerCase();
-    final compact = gname.startsWith('conditioning') ||
+    final compact =
+        gname.startsWith('conditioning') ||
         gname.startsWith('warm') ||
         gname.startsWith('prehab') ||
         gname.startsWith('core');
 
     Widget spec(String label, String value, {Widget? trailing}) => Padding(
-          padding: const EdgeInsets.only(right: 18, bottom: 8),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 170),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(label, style: tt.labelSmall),
-                Text.rich(TextSpan(children: [
+      padding: const EdgeInsets.only(right: 18, bottom: 8),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 170),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(label, style: tt.labelSmall),
+            Text.rich(
+              TextSpan(
+                children: [
                   TextSpan(text: value, style: tt.titleSmall),
                   if (trailing != null)
-                    WidgetSpan(alignment: PlaceholderAlignment.middle, child: trailing),
-                ])),
-              ],
+                    WidgetSpan(
+                      alignment: PlaceholderAlignment.middle,
+                      child: trailing,
+                    ),
+                ],
+              ),
             ),
-          ),
-        );
+          ],
+        ),
+      ),
+    );
 
     return Container(
       margin: const EdgeInsets.only(bottom: 10),
       decoration: BoxDecoration(
         color: C.mat,
         borderRadius: BorderRadius.circular(16),
-        border: Border(left: BorderSide(color: allDone ? C.green : color, width: 4)),
+        border: Border(
+          left: BorderSide(color: allDone ? C.green : color, width: 4),
+        ),
       ),
       padding: const EdgeInsets.fromLTRB(14, 12, 8, 10),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(children: [
-            Expanded(child: Text(ex.name, style: tt.titleMedium?.copyWith(fontSize: 17))),
-            if (allDone) const Icon(Icons.check_circle, color: C.green, size: 20),
-            const SizedBox(width: 6),
-          ]),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  ex.name,
+                  style: tt.titleMedium?.copyWith(fontSize: 17),
+                ),
+              ),
+              if (allDone)
+                const Icon(Icons.check_circle, color: C.green, size: 20),
+              const SizedBox(width: 6),
+            ],
+          ),
           if (ex.notes.isNotEmpty)
             Padding(
               padding: const EdgeInsets.only(top: 2, right: 6),
@@ -1127,12 +1589,20 @@ class _ExerciseCard extends StatelessWidget {
               if (ex.rest.isNotEmpty)
                 GestureDetector(
                   onTap: rest == null ? null : () => timer.start(rest),
-                  child: spec('Rest', ex.rest,
-                      trailing: rest == null
-                          ? null
-                          : const Padding(
-                              padding: EdgeInsets.only(left: 4),
-                              child: Icon(Icons.timer_outlined, size: 16, color: C.red))),
+                  child: spec(
+                    'Rest',
+                    ex.rest,
+                    trailing: rest == null
+                        ? null
+                        : const Padding(
+                            padding: EdgeInsets.only(left: 4),
+                            child: Icon(
+                              Icons.timer_outlined,
+                              size: 16,
+                              color: C.red,
+                            ),
+                          ),
+                  ),
                 ),
             ],
           ),
@@ -1140,28 +1610,31 @@ class _ExerciseCard extends StatelessWidget {
             Padding(
               padding: const EdgeInsets.only(bottom: 6),
               child: Text(
-                  'Warm-up first: ${ex.wuSets.isEmpty ? '' : '${ex.wuSets} × '}${ex.wuReps}',
-                  style: tt.bodySmall),
+                'Warm-up first: ${ex.wuSets.isEmpty ? '' : '${ex.wuSets} × '}${ex.wuReps}',
+                style: tt.bodySmall,
+              ),
             ),
           if (prev != null)
             Container(
               margin: const EdgeInsets.only(bottom: 8, right: 6),
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-              decoration: BoxDecoration(color: C.steel, borderRadius: BorderRadius.circular(8)),
-              child: Row(children: [
-                const Icon(Icons.history, size: 15, color: C.dust),
-                const SizedBox(width: 6),
-                Expanded(
-                  child: Text(
-                    'Week ${prev.day.week}: ${prev.sets.map((s) => [
-                          if (s.kg != null) '${fmtKg(s.kg!)}kg',
-                          if (s.reps.isNotEmpty) s.reps
-                        ].join(' × ')).join(',  ')}',
-                    style: tt.labelMedium,
-                    overflow: TextOverflow.ellipsis,
+              decoration: BoxDecoration(
+                color: C.steel,
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Row(
+                children: [
+                  const Icon(Icons.history, size: 15, color: C.dust),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Text(
+                      'Week ${prev.day.week}: ${prev.sets.map((s) => [if (s.kg != null) '${fmtKg(s.kg!)}kg', if (s.reps.isNotEmpty) s.reps].join(' × ')).join(',  ')}',
+                      style: tt.labelMedium,
+                      overflow: TextOverflow.ellipsis,
+                    ),
                   ),
-                ),
-              ]),
+                ],
+              ),
             ),
           if (showNudge && !compact)
             Container(
@@ -1171,25 +1644,32 @@ class _ExerciseCard extends StatelessWidget {
                 color: C.green.withValues(alpha: 0.14),
                 borderRadius: BorderRadius.circular(8),
               ),
-              child: Row(children: [
-                const Icon(Icons.trending_up, size: 16, color: C.green),
-                const SizedBox(width: 6),
-                Expanded(
-                  child: Text('You hit all your reps last time. Try ${fmtKg(suggest)} kg',
-                      style: tt.labelMedium?.copyWith(color: C.chalk)),
-                ),
-                TextButton(
-                  onPressed: () {
-                    for (final s in sets) {
-                      s.kg ??= suggest;
-                    }
-                    prog.fillGen[exKey] = (prog.fillGen[exKey] ?? 0) + 1;
-                    HapticFeedback.selectionClick();
-                    prog.save();
-                  },
-                  child: Text('Use ${fmtKg(suggest)} kg', style: const TextStyle(color: C.green)),
-                ),
-              ]),
+              child: Row(
+                children: [
+                  const Icon(Icons.trending_up, size: 16, color: C.green),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Text(
+                      'You hit all your reps last time. Try ${fmtKg(suggest)} kg',
+                      style: tt.labelMedium?.copyWith(color: C.chalk),
+                    ),
+                  ),
+                  TextButton(
+                    onPressed: () {
+                      for (final s in sets) {
+                        s.kg ??= suggest;
+                      }
+                      prog.fillGen[exKey] = (prog.fillGen[exKey] ?? 0) + 1;
+                      HapticFeedback.selectionClick();
+                      prog.save();
+                    },
+                    child: Text(
+                      'Use ${fmtKg(suggest)} kg',
+                      style: const TextStyle(color: C.green),
+                    ),
+                  ),
+                ],
+              ),
             ),
           if (compact)
             _Rounds(
@@ -1204,20 +1684,20 @@ class _ExerciseCard extends StatelessWidget {
               },
             )
           else
-          for (var i = 0; i < sets.length; i++)
-            _SetRow(
-              key: ValueKey('$exKey.$i.${prog.fillGen[exKey] ?? 0}'),
-              index: i,
-              log: sets[i],
-              target: ex.targetFor(i),
-              kgHint: kgHint(i),
-              onChanged: prog.save,
-              restSeconds: rest,
-              restText: ex.rest,
-              onDone: () {
-                if (rest != null) timer.start(rest);
-              },
-            ),
+            for (var i = 0; i < sets.length; i++)
+              _SetRow(
+                key: ValueKey('$exKey.$i.${prog.fillGen[exKey] ?? 0}'),
+                index: i,
+                log: sets[i],
+                target: ex.targetFor(i),
+                kgHint: kgHint(i),
+                onChanged: prog.save,
+                restSeconds: rest,
+                restText: ex.rest,
+                onDone: () {
+                  if (rest != null) timer.start(rest);
+                },
+              ),
         ],
       ),
     );
@@ -1233,10 +1713,15 @@ double? _progressionSuggestion(ProgExercise ex, List<SetLog>? prev) {
     if (s.kg == null || s.kg! <= 0) return null;
     final target = ex.targetFor(j).toLowerCase();
     if (target.contains('sec') || target.contains('min')) return null;
-    final nums = RegExp(r'\d+').allMatches(target).map((m) => int.parse(m.group(0)!)).toList();
+    final nums = RegExp(r'\d+')
+        .allMatches(target)
+        .map((m) => int.parse(m.group(0)!))
+        .toList();
     if (nums.isEmpty) return null;
     final top = nums.reduce((a, b) => a > b ? a : b);
-    final done = int.tryParse(RegExp(r'\d+').firstMatch(s.reps)?.group(0) ?? '');
+    final done = int.tryParse(
+      RegExp(r'\d+').firstMatch(s.reps)?.group(0) ?? '',
+    );
     if (done == null || done < top) return null;
     if (s.kg! > best) best = s.kg!;
   }
@@ -1253,22 +1738,25 @@ class _SetRow extends StatefulWidget {
   final int? restSeconds;
   final String restText;
   final VoidCallback onChanged, onDone;
-  const _SetRow(
-      {super.key,
-      required this.index,
-      required this.log,
-      required this.target,
-      this.kgHint,
-      this.restSeconds,
-      this.restText = '',
-      required this.onChanged,
-      required this.onDone});
+  const _SetRow({
+    super.key,
+    required this.index,
+    required this.log,
+    required this.target,
+    this.kgHint,
+    this.restSeconds,
+    this.restText = '',
+    required this.onChanged,
+    required this.onDone,
+  });
   @override
   State<_SetRow> createState() => _SetRowState();
 }
 
 class _SetRowState extends State<_SetRow> {
-  late final _kg = TextEditingController(text: widget.log.kg == null ? '' : fmtKg(widget.log.kg!));
+  late final _kg = TextEditingController(
+    text: widget.log.kg == null ? '' : fmtKg(widget.log.kg!),
+  );
   late final _reps = TextEditingController(text: widget.log.reps);
 
   String? _flash; // short confirmation shown under the row after ticking
@@ -1287,8 +1775,8 @@ class _SetRowState extends State<_SetRow> {
     final msg = r != null
         ? 'Rest ${r ~/ 60}:${(r % 60).toString().padLeft(2, '0')} started'
         : widget.restText.toLowerCase().startsWith('none')
-            ? 'No rest: go to the next exercise'
-            : null;
+        ? 'No rest: go to the next exercise'
+        : null;
     if (msg == null) return;
     _flashTimer?.cancel();
     setState(() => _flash = msg);
@@ -1331,20 +1819,34 @@ class _SetRowState extends State<_SetRow> {
         children: [
           SizedBox(
             width: 30,
-            child: Text('${widget.index + 1}',
-                style: numeral(20, color: log.done ? C.green : C.dust, w: FontWeight.w600)),
+            child: Text(
+              '${widget.index + 1}',
+              style: numeral(
+                20,
+                color: log.done ? C.green : C.dust,
+                w: FontWeight.w600,
+              ),
+            ),
           ),
           SizedBox(
             width: 86,
             child: TextField(
               controller: _kg,
               style: fieldStyle,
-              keyboardType: const TextInputType.numberWithOptions(decimal: true),
-              inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]'))],
+              keyboardType: const TextInputType.numberWithOptions(
+                decimal: true,
+              ),
+              inputFormatters: [
+                FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]')),
+              ],
               decoration: InputDecoration(
                 suffixText: 'kg',
                 hintText: widget.kgHint == null ? '–' : fmtKg(widget.kgHint!),
-                hintStyle: numeral(20, color: C.dust.withValues(alpha: 0.6), w: FontWeight.w500),
+                hintStyle: numeral(
+                  20,
+                  color: C.dust.withValues(alpha: 0.6),
+                  w: FontWeight.w500,
+                ),
               ),
               onChanged: (v) {
                 log.kg = double.tryParse(v.replaceAll(',', '.'));
@@ -1359,7 +1861,11 @@ class _SetRowState extends State<_SetRow> {
               style: fieldStyle,
               decoration: InputDecoration(
                 hintText: short ? widget.target : 'reps',
-                hintStyle: numeral(20, color: C.dust.withValues(alpha: 0.6), w: FontWeight.w500),
+                hintStyle: numeral(
+                  20,
+                  color: C.dust.withValues(alpha: 0.6),
+                  w: FontWeight.w500,
+                ),
                 suffixText: 'reps',
               ),
               onChanged: (v) {
@@ -1383,9 +1889,16 @@ class _SetRowState extends State<_SetRow> {
                 decoration: BoxDecoration(
                   color: log.done ? C.green : Colors.transparent,
                   shape: BoxShape.circle,
-                  border: Border.all(color: log.done ? C.green : C.rim, width: 2),
+                  border: Border.all(
+                    color: log.done ? C.green : C.rim,
+                    width: 2,
+                  ),
                 ),
-                child: Icon(Icons.check, color: log.done ? Colors.white : C.dust, size: 22),
+                child: Icon(
+                  Icons.check,
+                  color: log.done ? Colors.white : C.dust,
+                  size: 22,
+                ),
               ),
             ),
           ),
@@ -1402,13 +1915,26 @@ class _SetRowState extends State<_SetRow> {
               ? const SizedBox(width: double.infinity)
               : Padding(
                   padding: const EdgeInsets.only(left: 30, bottom: 6),
-                  child: Row(children: [
-                    Icon(widget.restSeconds != null ? Icons.timer : Icons.arrow_downward,
-                        size: 15, color: C.green),
-                    const SizedBox(width: 6),
-                    Text(_flash!,
-                        style: const TextStyle(color: C.green, fontWeight: FontWeight.w600, fontSize: 13)),
-                  ]),
+                  child: Row(
+                    children: [
+                      Icon(
+                        widget.restSeconds != null
+                            ? Icons.timer
+                            : Icons.arrow_downward,
+                        size: 15,
+                        color: C.green,
+                      ),
+                      const SizedBox(width: 6),
+                      Text(
+                        _flash!,
+                        style: const TextStyle(
+                          color: C.green,
+                          fontWeight: FontWeight.w600,
+                          fontSize: 13,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
         ),
       ],
@@ -1449,19 +1975,35 @@ class _Rounds extends StatelessWidget {
                       decoration: BoxDecoration(
                         shape: BoxShape.circle,
                         color: sets[i].done ? C.green : Colors.transparent,
-                        border: Border.all(color: sets[i].done ? C.green : C.rim, width: 2),
+                        border: Border.all(
+                          color: sets[i].done ? C.green : C.rim,
+                          width: 2,
+                        ),
                       ),
                       child: sets[i].done
-                          ? const Icon(Icons.check, color: Colors.white, size: 20)
-                          : Text('${i + 1}', style: numeral(18, color: C.dust, w: FontWeight.w600)),
+                          ? const Icon(
+                              Icons.check,
+                              color: Colors.white,
+                              size: 20,
+                            )
+                          : Text(
+                              '${i + 1}',
+                              style: numeral(
+                                18,
+                                color: C.dust,
+                                w: FontWeight.w600,
+                              ),
+                            ),
                     ),
                   ),
                 ),
             ],
           ),
           const SizedBox(height: 6),
-          Text('$done of ${sets.length} rounds done. Tap a round when you finish it.',
-              style: Theme.of(context).textTheme.labelSmall),
+          Text(
+            '$done of ${sets.length} rounds done. Tap a round when you finish it.',
+            style: Theme.of(context).textTheme.labelSmall,
+          ),
         ],
       ),
     );
