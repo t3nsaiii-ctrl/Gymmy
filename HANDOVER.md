@@ -1,7 +1,7 @@
 # HANDOVER: read this first
 
 > For any AI assistant (Gemini, Claude, Copilot…) or developer picking up **Gymmy**.
-> Read this whole file before changing anything. Last updated: 28 Nov 2026, app version **1.4.0 (versionCode 2010)**.
+> Read this whole file before changing anything. Last updated: 28 Nov 2026, app version **2.0.0 (versionCode 2011)**.
 
 ---
 
@@ -22,13 +22,14 @@ Also: rest timer (bar pinned under the workout header; phone notification if the
 
 1. **Never change the Android signing key or the application ID.**
    - Builds are signed with `android/app/gymmy-signing.keystore` (configured in `android/app/build.gradle.kts`, password `android`, alias `androiddebugkey`). It is committed on purpose so builds stay update-compatible. The repo is public (the owner's choice), so treat this key as public: fine for sideloading, **never use it for a Play Store release**. SHA-256: `5a964bdf98c821faa394b602f30f9bb72ae363e3356c70c661c8fbba1143ff03`.
-   - Application ID `app.gymmy.tracker` must stay (the *display name* is "Gymmy").
+   - Application ID `app.gymmy.tracker` must stay (the *display name* is "Gymmy"). It replaced an earlier ID in v2.0.0, which required one reinstall + backup restore.
    - A different key or ID means Android refuses the update, and the user has to uninstall, **losing all data** unless they restore a backup.
-2. **Always bump `version:` in `pubspec.yaml`** (e.g. `1.3.1+9` → `1.3.2+10`) for every build you give the user.
-3. **Always build with `--split-per-abi` and ship the arm64 APK.** Split builds get versionCode = 2000 + build number (arm64), e.g. 2009. A universal (non-split) build would get a *lower* versionCode (e.g. 9) and fail to install over the current app.
+2. **Always bump `version:` in `pubspec.yaml`** (e.g. `2.0.0+11` → `2.0.1+12`) for every build you give the user.
+3. **Always build with `--split-per-abi` and ship the arm64 APK.** Split builds get versionCode = 2000 + build number (arm64), e.g. 2011. A universal (non-split) build would get a *lower* versionCode (e.g. 9) and fail to install over the current app.
 4. **Respect the program content.** `assets/get_lean.json` is extracted from a purchased guide (Barbell Brigade "Get Lean") and Ascension is the user's personal training plan. The owner made the repo public deliberately (Nov 2026). Don't spread this content further (e.g. app stores, other repos) without asking.
 5. **Never lose user data.** Storage keys/JSON shapes (section 5) must stay backward-compatible. Add fields as optional, and don't rename keys.
 6. **Keep the UI clean.** The user likes the current minimal "plates & chalk" look. Ask before adding visual clutter.
+7. **No personal details in the repo.** Don't add the owner's name, location or other personal info to code, docs or commit metadata (commits are authored as "Gymmy").
 
 ## 3. How to build and release
 
@@ -116,7 +117,7 @@ Dark graphite base with Olympic bumper-plate accents, each with a fixed meaning:
 
 ## 9. History (most recent first)
 
-1.4.0 weight pre-fill + progression nudge, weekly summary, weigh-in and photo reminders · 1.3.1 branding (launch screen, logo by program name) and rest bar back on top · 1.3.0 notes + feel rating · 1.2.2 clear rest-started feedback · 1.2.1 icon D1 · 1.2.0 background "Rest over" notification · 1.1.2 clearer rest finish · 1.1.x Ascension + program switcher, icons · 1.0 Get Lean, weight graph, progress photos, timeline, backup, redesign. Earlier fixes: photos never listed (ID parsing), stale-download mix-ups (always verify the APK version).
+2.0.0 new app ID `app.gymmy.tracker` (personal details removed; one-time reinstall) · 1.4.0 weight pre-fill + progression nudge, weekly summary, weigh-in and photo reminders · 1.3.1 branding (launch screen, logo by program name) and rest bar back on top · 1.3.0 notes + feel rating · 1.2.2 clear rest-started feedback · 1.2.1 icon D1 · 1.2.0 background "Rest over" notification · 1.1.2 clearer rest finish · 1.1.x Ascension + program switcher, icons · 1.0 Get Lean, weight graph, progress photos, timeline, backup, redesign. Earlier fixes: photos never listed (ID parsing), stale-download mix-ups (always verify the APK version).
 
 ## 10. Ideas the user may ask for next
 
