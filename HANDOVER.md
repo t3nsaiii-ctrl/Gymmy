@@ -1,7 +1,7 @@
 # HANDOVER: read this first
 
 > For any AI assistant (Gemini, Claude, Copilot…) or developer picking up **Gymmy**.
-> Read this whole file before changing anything. Last updated: 28 Nov 2026, app version **1.3.1 (versionCode 2009)**.
+> Read this whole file before changing anything. Last updated: 28 Nov 2026, app version **1.4.0 (versionCode 2010)**.
 
 ---
 
@@ -16,7 +16,7 @@ A personal, cross-platform **Flutter** gym tracker built for one user on an Andr
 | **Weight** | Daily morning weigh-in, interactive graph (daily dots + 7-day trend + goal line, 1M/3M/All), history. |
 | **Photos** | Front/side/back progress check-ins with an upper-body guide overlay and "ghost" of the last photo; per-pose timeline (swipe/slider/flipbook); side-by-side compare. |
 
-Also: rest timer (bar pinned under the workout header; phone notification if the app is in the background), workout notes + "How did it feel?" 1–6 emoji rating, backup/restore to a single `.zip`.
+Also: rest timer (bar pinned under the workout header; phone notification if the app is in the background), workout notes + "How did it feel?" 1–6 emoji rating, backup/restore to a single `.zip`, **last session's weights pre-filled** (grey hints, filled on tick) with a "+2.5 kg" progression nudge when every set hit the top of its rep range, a **"This week" summary** card (workouts, avg feel, weight vs last week, week streak), a **morning weigh-in reminder** (bell on the Weight tab), and a **progress-photo reminder** the morning after finishing a wave/phase.
 
 ## 2. Critical rules (breaking these hurts the user)
 
@@ -69,7 +69,7 @@ To release: commit code to `main`, then replace `Gymmy.apk` on `downloads`, upda
 | `program.dart` | Program model: `ProgramMeta` (per-program settings) + `programs` list, `ProgDay/ProgGroup/ProgExercise`, logs (`DayLog`, `SetLog`), `ProgramStore` (one program), `Programs` (all + active). Rest/sets/reps parsing. |
 | `program_page.dart` | Program home (hero, wave/phase bar, next workout, check-in prompt, main-lift charts, schedule grid, program switcher, guide sheet) and the workout screen (`ProgramDayPage`, rest bar `_MiniTimer`, exercise cards, set rows, round markers). |
 | `rest_timer.dart` | `RestTimer` (wall-clock based, wakelock, finish alert, app-lifecycle → notification) and the Free-log `RestTimerCard`. |
-| `notifications.dart` | `RestNotifier`: schedules/cancels the "Rest over" system notification (exact alarm). |
+| `notifications.dart` | `RestNotifier`: all system notifications. IDs: `1001` rest over, `2000–2006` next 7 morning weigh-ins (re-synced on app open/resume, weight logged, setting change; today skipped once logged), `3001` photo check-in (cancelled when a photo is saved). Channels `rest_timer`, `reminders`. |
 | `feel_notes.dart` | `FeelAndNotes` widget: 1–6 emoji scale + notes box; `feelScale`, `feelEmoji()`. |
 | `workout_page.dart` | Free log screen + add-exercise / log-set dialogs. |
 | `weight_page.dart` | Weight screen + interactive `WeightChart` (custom painter, scrubbing). |
@@ -85,7 +85,7 @@ To release: commit code to `main`, then replace `Gymmy.apk` on `downloads`, upda
 
 ## 5. Data and storage (backward compatibility matters)
 
-**SharedPreferences keys:** `workouts` (free log, JSON map date→exercises), `weights` (date→kg), `goalWeight`, `restSeconds`, `dayNotes` (free-log date→{n: note, f: feel}), `activeProgram`, `lastBackup`, plus one log key per program: `getlean_logs`, `ascension_logs` (map `"week-day"`→`DayLog` JSON: `c` completed date, `s` sets `{"g.e": [[kg, reps, done], …]}`, `n` note, `f` feel 1–6).
+**SharedPreferences keys:** `workouts` (free log, JSON map date→exercises), `weights` (date→kg), `goalWeight`, `restSeconds`, `dayNotes` (free-log date→{n: note, f: feel}), `weighReminderOn`, `weighReminderMinutes` (minutes after midnight, default 450), `activeProgram`, `lastBackup`, plus one log key per program: `getlean_logs`, `ascension_logs` (map `"week-day"`→`DayLog` JSON: `c` completed date, `s` sets `{"g.e": [[kg, reps, done], …]}`, `n` note, `f` feel 1–6).
 **Photos:** `<app documents>/progress_photos/<yyyy-MM-dd_HHmmss>/<front|side|back>.jpg` (IndexedDB `gym_tracker_photos` on web). Check-in IDs are parsed with a regex: `intl`'s `DateFormat.parse` can't parse `HHmmss`. This caused a real bug, now fixed.
 **Backup:** `restoreBackup()` clears the known keys, then writes every pref from the backup. If you add a new pref key, add it to that list in `backup.dart`. The backup `app` id is `gym_tracker_backup`; keep it so old backups restore.
 
@@ -116,13 +116,12 @@ Dark graphite base with Olympic bumper-plate accents, each with a fixed meaning:
 
 ## 9. History (most recent first)
 
-1.3.1 branding (launch screen, logo by program name) and rest bar back on top · 1.3.0 notes + feel rating · 1.2.2 clear rest-started feedback · 1.2.1 icon D1 · 1.2.0 background "Rest over" notification · 1.1.2 clearer rest finish · 1.1.x Ascension + program switcher, icons · 1.0 Get Lean, weight graph, progress photos, timeline, backup, redesign. Earlier fixes: photos never listed (ID parsing), stale-download mix-ups (always verify the APK version).
+1.4.0 weight pre-fill + progression nudge, weekly summary, weigh-in and photo reminders · 1.3.1 branding (launch screen, logo by program name) and rest bar back on top · 1.3.0 notes + feel rating · 1.2.2 clear rest-started feedback · 1.2.1 icon D1 · 1.2.0 background "Rest over" notification · 1.1.2 clearer rest finish · 1.1.x Ascension + program switcher, icons · 1.0 Get Lean, weight graph, progress photos, timeline, backup, redesign. Earlier fixes: photos never listed (ID parsing), stale-download mix-ups (always verify the APK version).
 
 ## 10. Ideas the user may ask for next
 
-- Daily morning reminder notification to weigh in.
 - Ascension phase 3–4 sets/reps once known.
-- Exporting weight/lift history (CSV).
+- Exporting weight/lift history (CSV); personal-best alerts; plate calculator; swap-exercise button; monthly backup reminder.
 - Web/iPhone versions (parked; see section 3).
 - Sync between devices (currently none; backups are the way to move data).
 

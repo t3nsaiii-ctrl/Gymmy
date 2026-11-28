@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'backup.dart';
 import 'feel_notes.dart';
+import 'notifications.dart';
 import 'program.dart';
 import 'rest_timer.dart';
 import 'store.dart';
@@ -20,8 +21,8 @@ class ProgramPage extends StatelessWidget {
   final ValueChanged<int> goToTab;
   const ProgramPage({super.key, required this.store, required this.progs, required this.timer, required this.goToTab});
 
-  void _open(BuildContext context, ProgramStore prog, ProgDay d) => Navigator.push(
-      context, MaterialPageRoute(builder: (_) => ProgramDayPage(prog: prog, day: d, timer: timer)));
+  void _open(BuildContext context, ProgramStore prog, ProgDay d) => Navigator.push(context,
+      MaterialPageRoute(builder: (_) => ProgramDayPage(prog: prog, day: d, timer: timer, store: store)));
 
   Future<void> _menu(BuildContext context, ProgramStore prog, String v) async {
     if (v == 'guide') showGuide(context, prog.meta);
@@ -110,15 +111,17 @@ class ProgramPage extends StatelessWidget {
   Widget build(BuildContext context) {
     final tt = Theme.of(context).textTheme;
     return ListenableBuilder(
-      listenable: Listenable.merge([progs, ...progs.all]),
+      listenable: Listenable.merge([progs, store, ...progs.all]),
       builder: (context, _) {
         final prog = progs.active;
         final meta = prog.meta;
         final next = prog.nextDay;
         final done = prog.completedCount;
         final wave = next == null ? prog.blockCount : prog.blockOf(next.week);
-        final checkpoint =
-            next == null || (next.day == 1 && (next.week - 1) % meta.weeksPerBlock == 0);
+        final latestPhotos = store.checkIns().isEmpty ? null : store.checkIns().first.date;
+        final photosRecent = latestPhotos != null && DateTime.now().difference(latestPhotos).inDays < 4;
+        final checkpoint = !photosRecent &&
+            (next == null || (next.day == 1 && (next.week - 1) % meta.weeksPerBlock == 0));
         return Scaffold(
           appBar: AppBar(
             title: InkWell(
@@ -189,6 +192,9 @@ class ProgramPage extends StatelessWidget {
                 ),
               ],
 
+              const SizedBox(height: 12),
+              _WeekSummary(store: store, progs: progs),
+
               SectionTitle('${meta.blockName} $wave'),
               Text(meta.focus[wave] ?? '', style: tt.bodyMedium?.copyWith(color: C.dust)),
 
@@ -214,6 +220,138 @@ class ProgramPage extends StatelessWidget {
           ),
         );
       },
+    );
+  }
+}
+
+/// This week at a glance: workouts, average feel, weight change and week streak.
+class _WeekSummary extends StatelessWidget {
+  final AppStore store;
+  final Programs progs;
+  const _WeekSummary({required this.store, required this.progs});
+
+  static DateTime _monday(DateTime d) {
+    final day = DateTime(d.year, d.month, d.day);
+    return day.subtract(Duration(days: day.weekday - 1));
+  }
+
+  /// Dates (yyyy-MM-dd) with a finished program workout or a free-log entry, plus feels by date.
+  (Set<String>, List<int>) _activity(DateTime from, DateTime to) {
+    final days = <String>{};
+    final feels = <int>[];
+    bool inRange(String k) {
+      final d = parseDay(k);
+      return !d.isBefore(from) && d.isBefore(to);
+    }
+
+    for (final p in progs.all) {
+      for (final l in p.logs.values) {
+        if (l.completed != null && inRange(l.completed!)) {
+          days.add(l.completed!);
+          if (l.feel != null) feels.add(l.feel!);
+        }
+      }
+    }
+    store.workouts.forEach((k, v) {
+      if (v.isNotEmpty && inRange(k)) days.add(k);
+    });
+    store.dayNotes.forEach((k, v) {
+      if (inRange(k) && v['f'] is int) feels.add(v['f'] as int);
+    });
+    return (days, feels);
+  }
+
+  int _workoutsIn(DateTime from, DateTime to) {
+    var n = 0;
+    for (final p in progs.all) {
+      for (final l in p.logs.values) {
+        if (l.completed == null) continue;
+        final d = parseDay(l.completed!);
+        if (!d.isBefore(from) && d.isBefore(to)) n++;
+      }
+    }
+    store.workouts.forEach((k, v) {
+      final d = parseDay(k);
+      if (v.isNotEmpty && !d.isBefore(from) && d.isBefore(to)) n++;
+    });
+    return n;
+  }
+
+  double? _avgWeight(DateTime from, DateTime to) {
+    final v = store.weights.entries
+        .where((e) => !parseDay(e.key).isBefore(from) && parseDay(e.key).isBefore(to))
+        .map((e) => e.value)
+        .toList();
+    return v.isEmpty ? null : v.reduce((a, b) => a + b) / v.length;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final tt = Theme.of(context).textTheme;
+    final start = _monday(DateTime.now());
+    final end = start.add(const Duration(days: 7));
+    final prevStart = start.subtract(const Duration(days: 7));
+    final (_, feels) = _activity(start, end);
+    final workouts = _workoutsIn(start, end);
+    final avgFeel = feels.isEmpty ? null : feels.reduce((a, b) => a + b) / feels.length;
+    final w = _avgWeight(start, end), wPrev = _avgWeight(prevStart, start);
+    final change = w != null && wPrev != null ? w - wPrev : null;
+
+    // Week streak: consecutive weeks with at least one workout (this week counts once it has one).
+    var streak = 0;
+    var ws = workouts > 0 ? start : prevStart;
+    for (var i = 0; i < 104; i++) {
+      if (_workoutsIn(ws, ws.add(const Duration(days: 7))) == 0) break;
+      streak++;
+      ws = ws.subtract(const Duration(days: 7));
+    }
+
+    Widget stat(String value, String label, {Color color = C.chalk, String? emoji}) => Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                if (emoji != null)
+                  Padding(
+                    padding: const EdgeInsets.only(right: 4, bottom: 2),
+                    child: Text(emoji, style: const TextStyle(fontSize: 18)),
+                  ),
+                Flexible(child: Text(value, style: numeral(26, color: color), maxLines: 1)),
+              ]),
+              const SizedBox(height: 2),
+              Text(label, style: tt.labelSmall),
+            ],
+          ),
+        );
+
+    final fmt = DateFormat('d MMM');
+    return Container(
+      padding: const EdgeInsets.fromLTRB(16, 12, 12, 14),
+      decoration: BoxDecoration(color: C.mat, borderRadius: BorderRadius.circular(16)),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(children: [
+            Text('This week', style: tt.titleMedium),
+            const Spacer(),
+            Text('${fmt.format(start)} – ${fmt.format(end.subtract(const Duration(days: 1)))}',
+                style: tt.labelSmall),
+          ]),
+          const SizedBox(height: 10),
+          Row(children: [
+            stat('$workouts', workouts == 1 ? 'Workout' : 'Workouts'),
+            stat(avgFeel == null ? '–' : avgFeel.toStringAsFixed(1), 'Avg feel',
+                emoji: avgFeel == null ? null : feelEmoji(avgFeel.round())),
+            stat(
+              change == null ? '–' : '${change > 0 ? '+' : change < 0 ? '−' : ''}${change.abs().toStringAsFixed(1)}',
+              change == null ? 'Weight vs last wk' : 'kg vs last wk',
+              color: change == null ? C.chalk : (change < 0 ? C.green : change > 0 ? C.yellow : C.chalk),
+            ),
+            stat(streak == 0 ? '–' : '$streak', streak == 1 ? 'Week streak' : 'Week streak',
+                color: streak > 0 ? C.red : C.chalk),
+          ]),
+        ],
+      ),
     );
   }
 }
@@ -588,7 +726,22 @@ class ProgramDayPage extends StatelessWidget {
   final ProgramStore prog;
   final ProgDay day;
   final RestTimer timer;
-  const ProgramDayPage({super.key, required this.prog, required this.day, required this.timer});
+  final AppStore? store;
+  const ProgramDayPage({super.key, required this.prog, required this.day, required this.timer, this.store});
+
+  /// After the last workout of a wave/phase, remind about progress photos next morning.
+  void _maybeRemindPhotos() {
+    final next = prog.nextDay;
+    if (next == null || next.week == 1 || next.day != 1) return;
+    if ((next.week - 1) % prog.meta.weeksPerBlock != 0) return;
+    final latest = store?.checkIns().isNotEmpty == true ? store!.checkIns().first.date : null;
+    if (latest != null && DateTime.now().difference(latest).inDays < 3) return;
+    final mins = store?.weighReminderMinutes ?? 7 * 60 + 30;
+    final now = DateTime.now();
+    final when = DateTime(now.year, now.month, now.day + 1).add(Duration(minutes: mins));
+    RestNotifier.instance.schedulePhotoReminder(
+        when, '${prog.meta.title} ${prog.meta.blockName} ${prog.blockOf(next.week)}');
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -652,6 +805,7 @@ class ProgramDayPage extends StatelessWidget {
                             style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(56)),
                             onPressed: () {
                               prog.setCompleted(day, dayKey(DateTime.now()));
+                              _maybeRemindPhotos();
                               HapticFeedback.mediumImpact();
                               timer.stop();
                               Navigator.pop(context);
@@ -866,6 +1020,17 @@ class _ExerciseCard extends StatelessWidget {
     final ex = day.groups[g].exercises[e];
     final sets = prog.setsFor(day, g, e);
     final prev = prog.previous(ex.name, day);
+    final exKey = '${day.key}.$g.$e';
+    double? kgHint(int i) {
+      if (prev == null) return null;
+      final ps = prev.sets;
+      return (i < ps.length ? ps[i] : ps.last).kg;
+    }
+
+    final suggest = _progressionSuggestion(ex, prev?.sets);
+    final showNudge = suggest != null &&
+        sets.any((s) => s.kg == null) &&
+        !sets.any((s) => s.kg != null && s.kg! >= suggest);
     final rest = ex.restSeconds;
     final allDone = sets.every((s) => s.done);
     final gname = day.groups[g].name.toLowerCase();
@@ -960,6 +1125,34 @@ class _ExerciseCard extends StatelessWidget {
                 ),
               ]),
             ),
+          if (showNudge && !compact)
+            Container(
+              margin: const EdgeInsets.only(bottom: 8, right: 6),
+              padding: const EdgeInsets.fromLTRB(10, 4, 4, 4),
+              decoration: BoxDecoration(
+                color: C.green.withValues(alpha: 0.14),
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Row(children: [
+                const Icon(Icons.trending_up, size: 16, color: C.green),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text('You hit all your reps last time. Try ${fmtKg(suggest)} kg',
+                      style: tt.labelMedium?.copyWith(color: C.chalk)),
+                ),
+                TextButton(
+                  onPressed: () {
+                    for (final s in sets) {
+                      s.kg ??= suggest;
+                    }
+                    prog.fillGen[exKey] = (prog.fillGen[exKey] ?? 0) + 1;
+                    HapticFeedback.selectionClick();
+                    prog.save();
+                  },
+                  child: Text('Use ${fmtKg(suggest)} kg', style: const TextStyle(color: C.green)),
+                ),
+              ]),
+            ),
           if (compact)
             _Rounds(
               sets: sets,
@@ -975,10 +1168,11 @@ class _ExerciseCard extends StatelessWidget {
           else
           for (var i = 0; i < sets.length; i++)
             _SetRow(
-              key: ValueKey('${day.key}.$g.$e.$i'),
+              key: ValueKey('$exKey.$i.${prog.fillGen[exKey] ?? 0}'),
               index: i,
               log: sets[i],
               target: ex.targetFor(i),
+              kgHint: kgHint(i),
               onChanged: prog.save,
               restSeconds: rest,
               restText: ex.rest,
@@ -992,10 +1186,32 @@ class _ExerciseCard extends StatelessWidget {
   }
 }
 
+/// If every set last time reached the top of the rep target, suggest a small jump in weight.
+double? _progressionSuggestion(ProgExercise ex, List<SetLog>? prev) {
+  if (prev == null || prev.isEmpty || prev.length < ex.setCount) return null;
+  double best = 0;
+  for (var j = 0; j < prev.length; j++) {
+    final s = prev[j];
+    if (s.kg == null || s.kg! <= 0) return null;
+    final target = ex.targetFor(j).toLowerCase();
+    if (target.contains('sec') || target.contains('min')) return null;
+    final nums = RegExp(r'\d+').allMatches(target).map((m) => int.parse(m.group(0)!)).toList();
+    if (nums.isEmpty) return null;
+    final top = nums.reduce((a, b) => a > b ? a : b);
+    final done = int.tryParse(RegExp(r'\d+').firstMatch(s.reps)?.group(0) ?? '');
+    if (done == null || done < top) return null;
+    if (s.kg! > best) best = s.kg!;
+  }
+  final n = ex.name.toLowerCase();
+  final step = (n.contains('dumbbell') || n.contains('kettlebell')) ? 2.0 : 2.5;
+  return best + step;
+}
+
 class _SetRow extends StatefulWidget {
   final int index;
   final SetLog log;
   final String target;
+  final double? kgHint;
   final int? restSeconds;
   final String restText;
   final VoidCallback onChanged, onDone;
@@ -1004,6 +1220,7 @@ class _SetRow extends StatefulWidget {
       required this.index,
       required this.log,
       required this.target,
+      this.kgHint,
       this.restSeconds,
       this.restText = '',
       required this.onChanged,
@@ -1051,6 +1268,10 @@ class _SetRowState extends State<_SetRow> {
         log.reps = widget.target;
         _reps.text = widget.target;
       }
+      if (log.kg == null && widget.kgHint != null) {
+        log.kg = widget.kgHint;
+        _kg.text = fmtKg(widget.kgHint!);
+      }
       HapticFeedback.lightImpact();
       widget.onDone();
       _showFlash();
@@ -1082,7 +1303,11 @@ class _SetRowState extends State<_SetRow> {
               style: fieldStyle,
               keyboardType: const TextInputType.numberWithOptions(decimal: true),
               inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]'))],
-              decoration: const InputDecoration(suffixText: 'kg', hintText: '–'),
+              decoration: InputDecoration(
+                suffixText: 'kg',
+                hintText: widget.kgHint == null ? '–' : fmtKg(widget.kgHint!),
+                hintStyle: numeral(20, color: C.dust.withValues(alpha: 0.6), w: FontWeight.w500),
+              ),
               onChanged: (v) {
                 log.kg = double.tryParse(v.replaceAll(',', '.'));
                 widget.onChanged();

@@ -22,6 +22,7 @@ Future<void> main() async {
   final store = AppStore();
   await store.load();
   await RestNotifier.instance.init();
+  await store.syncReminders();
   final prog = Programs();
   await prog.load();
   runApp(GymApp(store: store, prog: prog));
@@ -61,12 +62,25 @@ class HomeShell extends StatefulWidget {
   State<HomeShell> createState() => _HomeShellState();
 }
 
-class _HomeShellState extends State<HomeShell> {
+class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
   int _tab = 0;
   final _timer = RestTimer();
 
   @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  // Keep the 7-day reminder window rolling forward each time the app is opened.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) widget.store.syncReminders();
+  }
+
+  @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _timer.dispose();
     super.dispose();
   }

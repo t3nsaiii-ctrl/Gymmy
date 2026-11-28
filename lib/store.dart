@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:intl/intl.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'notifications.dart';
 import 'photo_store.dart';
 
 export 'photo_store.dart' show CheckIn;
@@ -46,6 +47,8 @@ class AppStore extends ChangeNotifier {
   int restSeconds = 90;
   double? goalWeight;
   Map<String, Map<String, dynamic>> dayNotes = {}; // free-log day -> {n: note, f: feel}
+  bool weighReminderOn = false;
+  int weighReminderMinutes = 7 * 60 + 30; // 7:30 am
 
   Future<void> load() async {
     _p = await SharedPreferences.getInstance();
@@ -65,6 +68,7 @@ class AppStore extends ChangeNotifier {
     _photoCache.clear();
     checkInList = await photos.list();
     notifyListeners();
+    await syncReminders();
   }
 
   DateTime? get lastBackup {
@@ -101,6 +105,8 @@ class AppStore extends ChangeNotifier {
       weights = m.map((k, v) => MapEntry(k, (v as num).toDouble()));
     }
     restSeconds = _p.getInt('restSeconds') ?? 90;
+    weighReminderOn = _p.getBool('weighReminderOn') ?? false;
+    weighReminderMinutes = _p.getInt('weighReminderMinutes') ?? 7 * 60 + 30;
     goalWeight = _p.getDouble('goalWeight');
   }
 
@@ -186,12 +192,30 @@ class AppStore extends ChangeNotifier {
     weights[day] = kg;
     _p.setString('weights', jsonEncode(weights));
     notifyListeners();
+    syncReminders();
   }
 
   void removeWeight(String day) {
     weights.remove(day);
     _p.setString('weights', jsonEncode(weights));
     notifyListeners();
+  }
+
+  /// Reschedule the morning weigh-in reminders (skips today once logged).
+  Future<void> syncReminders() => RestNotifier.instance.syncWeighIns(
+        enabled: weighReminderOn,
+        minutes: weighReminderMinutes,
+        loggedToday: weights.containsKey(dayKey(DateTime.now())),
+      );
+
+  Future<void> setWeighReminder({required bool on, int? minutes}) async {
+    weighReminderOn = on;
+    if (minutes != null) weighReminderMinutes = minutes;
+    await _p.setBool('weighReminderOn', on);
+    await _p.setInt('weighReminderMinutes', weighReminderMinutes);
+    if (on) await RestNotifier.instance.ensurePermission();
+    notifyListeners();
+    await syncReminders();
   }
 
   String noteFor(String day) => dayNotes[day]?['n'] as String? ?? '';
@@ -244,6 +268,7 @@ class AppStore extends ChangeNotifier {
 
   Future<void> savePhoto(String id, String pose, Uint8List bytes) async {
     await photos.save(id, pose, bytes);
+    RestNotifier.instance.cancelPhotoReminder();
     _photoCache['$id/$pose'] = Future.value(bytes);
     await refreshPhotos();
   }

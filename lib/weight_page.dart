@@ -80,6 +80,55 @@ class _WeightPageState extends State<WeightPage> {
     if (v != null) store.setWeight(day, v);
   }
 
+  void _reminderSheet() {
+    showModalBottomSheet(
+      context: context,
+      showDragHandle: true,
+      builder: (ctx) => ListenableBuilder(
+        listenable: store,
+        builder: (ctx, _) {
+          final tt = Theme.of(ctx).textTheme;
+          final m = store.weighReminderMinutes;
+          final time = TimeOfDay(hour: m ~/ 60, minute: m % 60);
+          return SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('Morning weigh-in reminder', style: tt.headlineSmall),
+                  const SizedBox(height: 6),
+                  Text('A notification each morning to weigh in before eating or drinking. '
+                      'It skips days you have already logged.',
+                      style: tt.bodySmall),
+                  const SizedBox(height: 12),
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('Remind me'),
+                    value: store.weighReminderOn,
+                    activeThumbColor: C.yellow,
+                    onChanged: (v) => store.setWeighReminder(on: v),
+                  ),
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    enabled: store.weighReminderOn,
+                    title: const Text('Time'),
+                    trailing: Text(time.format(ctx), style: numeral(24, w: FontWeight.w600)),
+                    onTap: () async {
+                      final t = await showTimePicker(context: ctx, initialTime: time);
+                      if (t != null) store.setWeighReminder(on: true, minutes: t.hour * 60 + t.minute);
+                    },
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+
   Future<void> _goal() async {
     final v = await _askKg('Goal weight', store.goalWeight,
         deleteLabel: 'Remove goal', onDelete: store.goalWeight == null ? null : () => store.setGoal(null));
@@ -93,6 +142,15 @@ class _WeightPageState extends State<WeightPage> {
       appBar: AppBar(
         title: const Text('Body weight'),
         actions: [
+          ListenableBuilder(
+            listenable: store,
+            builder: (context, _) => IconButton(
+              tooltip: 'Morning reminder',
+              onPressed: _reminderSheet,
+              icon: Icon(store.weighReminderOn ? Icons.notifications_active : Icons.notifications_none,
+                  color: store.weighReminderOn ? C.yellow : null),
+            ),
+          ),
           TextButton.icon(
               onPressed: _goal,
               icon: const Icon(Icons.flag_outlined, size: 18, color: C.green),

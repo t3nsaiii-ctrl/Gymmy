@@ -3,7 +3,8 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:timezone/data/latest.dart' as tzdata;
 import 'package:timezone/timezone.dart' as tz;
 
-/// Phone notification for "rest over", so you hear about it while in another app.
+/// Phone notifications: "rest over" (so you hear about it while in another app),
+/// morning weigh-in reminders and progress-photo check-in reminders.
 /// Scheduled with the system at the moment rest ends, so it fires even if the
 /// app is paused in the background.
 class RestNotifier {
@@ -80,6 +81,74 @@ class RestNotifier {
     } catch (e) {
       debugPrint('Could not schedule rest notification: $e');
     }
+  }
+
+  static const _remindersChannel = AndroidNotificationDetails(
+    'reminders',
+    'Reminders',
+    channelDescription: 'Morning weigh-in and progress photo reminders',
+    importance: Importance.high,
+    priority: Priority.high,
+  );
+
+  Future<void> _scheduleAt(int id, DateTime when, String title, String body) async {
+    if (!_ready || !when.isAfter(DateTime.now())) return;
+    try {
+      await _plugin.zonedSchedule(
+        id: id,
+        title: title,
+        body: body,
+        scheduledDate: tz.TZDateTime.from(when, tz.UTC),
+        notificationDetails: const NotificationDetails(
+          android: _remindersChannel,
+          iOS: DarwinNotificationDetails(presentAlert: true, presentSound: true),
+        ),
+        androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
+      );
+    } catch (e) {
+      debugPrint('Could not schedule reminder: $e');
+    }
+  }
+
+  /// Morning weigh-in reminders for the next 7 days at [minutes] past midnight.
+  /// Today is skipped if already logged (or the time has passed). Re-run whenever
+  /// a weight is logged, the setting changes or the app opens, so the week rolls forward.
+  Future<void> syncWeighIns({required bool enabled, required int minutes, required bool loggedToday}) async {
+    if (!_ready) return;
+    for (var i = 0; i < 7; i++) {
+      try {
+        await _plugin.cancel(id: 2000 + i);
+      } catch (_) {}
+    }
+    if (!enabled) return;
+    final now = DateTime.now();
+    var slot = 0;
+    for (var d = 0; d < 8 && slot < 7; d++) {
+      final day = DateTime(now.year, now.month, now.day).add(Duration(days: d));
+      final when = day.add(Duration(minutes: minutes));
+      if (d == 0 && (loggedToday || !when.isAfter(now))) continue;
+      await _scheduleAt(2000 + slot, when, 'Morning weigh-in ⚖️',
+          'Weigh yourself before eating or drinking, then log it in Gymmy.');
+      slot++;
+    }
+  }
+
+  static const _photoId = 3001;
+
+  Future<void> schedulePhotoReminder(DateTime when, String label) async {
+    if (!_ready) return;
+    try {
+      await _plugin.cancel(id: _photoId);
+    } catch (_) {}
+    await _scheduleAt(_photoId, when, 'Progress photo check-in 📸',
+        '$label starts today. Take your front, side and back photos before training.');
+  }
+
+  Future<void> cancelPhotoReminder() async {
+    if (!_ready) return;
+    try {
+      await _plugin.cancel(id: _photoId);
+    } catch (_) {}
   }
 
   Future<void> cancel() async {

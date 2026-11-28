@@ -208,6 +208,9 @@ class ProgramStore extends ChangeNotifier {
   late SharedPreferences _p;
   Map<String, DayLog> logs = {};
 
+  /// Bumped when sets are filled programmatically so set rows rebuild their text fields.
+  final Map<String, int> fillGen = {};
+
   Future<void> load() async {
     final raw = jsonDecode(await rootBundle.loadString(meta.asset));
     weeks = (raw['weeks'] as List)
