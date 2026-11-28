@@ -250,7 +250,7 @@ class ProgramPage extends StatelessWidget {
                   style: tt.bodyLarge,
                 ),
 
-              const SizedBox(height: 10),
+              const SizedBox(height: 8),
               _TodayShortcuts(
                 store: store,
                 photosDue: checkpoint,
@@ -262,7 +262,7 @@ class ProgramPage extends StatelessWidget {
                 onWeight: () => goToTab(2),
                 onPhotos: () => goToTab(3),
               ),
-              const SizedBox(height: 10),
+              const SizedBox(height: 8),
               _WeekSummary(store: store, progs: progs),
 
               SectionTitle('${meta.blockName} $wave'),
@@ -671,7 +671,7 @@ class _TodayShortcuts extends StatelessWidget {
         : days == 0
         ? 'Photos today'
         : 'Photos ${days}d ago';
-    return Row(
+    final row = Row(
       children: [
         Expanded(
           child: _Shortcut(
@@ -701,9 +701,38 @@ class _TodayShortcuts extends StatelessWidget {
         ),
       ],
     );
+    if (today != null) return row;
+    // Until today's weight is in, remind how to weigh in so the trend stays honest.
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        row,
+        Padding(
+          padding: const EdgeInsets.fromLTRB(4, 6, 4, 0),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Padding(
+                padding: EdgeInsets.only(top: 1),
+                child: Icon(Icons.wb_twilight, size: 14, color: C.yellow),
+              ),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  'Weigh in each morning after you wake up: after the toilet, before food or water. '
+                  'Same conditions every day keep the trend honest.',
+                  style: Theme.of(context).textTheme.labelSmall?.copyWith(height: 1.35),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
   }
 }
 
+/// Slim solid shortcut: filled with [dueColor] when something is due, quiet grey otherwise.
 class _Shortcut extends StatelessWidget {
   final IconData icon;
   final Color iconColor, dueColor;
@@ -719,41 +748,39 @@ class _Shortcut extends StatelessWidget {
     required this.onTap,
   });
   @override
-  Widget build(BuildContext context) => Material(
-    color: C.mat,
-    shape: RoundedRectangleBorder(
-      borderRadius: BorderRadius.circular(14),
-      side: due
-          ? BorderSide(color: dueColor.withValues(alpha: 0.8), width: 1.5)
-          : BorderSide.none,
-    ),
-    child: InkWell(
-      borderRadius: BorderRadius.circular(14),
-      onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-        child: Row(
-          children: [
-            Icon(icon, size: 20, color: iconColor),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Text(
-                text,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontWeight: FontWeight.w600,
-                  fontSize: 13.5,
-                  color: due ? C.chalk : C.dust,
+  Widget build(BuildContext context) {
+    // Dark text on yellow, white on green, for contrast.
+    final fg = !due ? C.dust : (dueColor == C.yellow ? C.floor : Colors.white);
+    return Material(
+      color: due ? dueColor : C.mat,
+      borderRadius: BorderRadius.circular(12),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(12),
+        onTap: onTap,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 40),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+            child: Row(
+              children: [
+                Icon(icon, size: 17, color: due ? fg : iconColor),
+                const SizedBox(width: 7),
+                Expanded(
+                  child: Text(
+                    text,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13, color: fg),
+                  ),
                 ),
-              ),
+                Icon(Icons.chevron_right, size: 16, color: fg.withValues(alpha: 0.7)),
+              ],
             ),
-            const Icon(Icons.chevron_right, size: 18, color: C.dust),
-          ],
+          ),
         ),
       ),
-    ),
-  );
+    );
+  }
 }
 
 class _KeyLifts extends StatelessWidget {

@@ -1,7 +1,7 @@
 # HANDOVER: read this first
 
 > For any AI assistant (Gemini, Claude, Copilot…) or developer picking up **Gymmy**.
-> Read this whole file before changing anything. Last updated: 28 Nov 2026, app version **2.1.0 (versionCode 2013)**.
+> Read this whole file before changing anything. Last updated: 28 Nov 2026, app version **2.1.1 (versionCode 2014)**.
 
 ---
 
@@ -117,7 +117,7 @@ Dark graphite base with Olympic bumper-plate accents, each with a fixed meaning:
 
 ## 9. History (most recent first)
 
-2.1.0 compact Program home: always-visible shortcuts (today's weigh-in, photo check-in) replace the occasional check-in card; slimmer weekly summary · 2.0.1 weekly summary week strip · 2.0.0 new app ID `app.gymmy.tracker` (personal details removed; one-time reinstall) · 1.4.0 weight pre-fill + progression nudge, weekly summary, weigh-in and photo reminders · 1.3.1 branding (launch screen, logo by program name) and rest bar back on top · 1.3.0 notes + feel rating · 1.2.2 clear rest-started feedback · 1.2.1 icon D1 · 1.2.0 background "Rest over" notification · 1.1.2 clearer rest finish · 1.1.x Ascension + program switcher, icons · 1.0 Get Lean, weight graph, progress photos, timeline, backup, redesign. Earlier fixes: photos never listed (ID parsing), stale-download mix-ups (always verify the APK version).
+2.1.1 slimmer solid shortcut buttons (yellow = weigh-in due, green = photos due, grey = done) + morning weigh-in tip under them until today's weight is logged · 2.1.0 compact Program home: always-visible shortcuts (today's weigh-in, photo check-in) replace the occasional check-in card; slimmer weekly summary · 2.0.1 weekly summary week strip · 2.0.0 new app ID `app.gymmy.tracker` (personal details removed; one-time reinstall) · 1.4.0 weight pre-fill + progression nudge, weekly summary, weigh-in and photo reminders · 1.3.1 branding (launch screen, logo by program name) and rest bar back on top · 1.3.0 notes + feel rating · 1.2.2 clear rest-started feedback · 1.2.1 icon D1 · 1.2.0 background "Rest over" notification · 1.1.2 clearer rest finish · 1.1.x Ascension + program switcher, icons · 1.0 Get Lean, weight graph, progress photos, timeline, backup, redesign. Earlier fixes: photos never listed (ID parsing), stale-download mix-ups (always verify the APK version).
 
 ## 10. Ideas the user may ask for next
 
