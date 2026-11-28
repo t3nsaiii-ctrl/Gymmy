@@ -724,20 +724,39 @@ class _MiniTimer extends StatelessWidget {
             ),
           );
         }
+        if (timer.justFinished) {
+          return Material(
+            color: C.green,
+            child: InkWell(
+              onTap: timer.stop,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 10, 12, 10),
+                child: Row(
+                  children: [
+                    const Icon(Icons.check_circle, color: Colors.white),
+                    const SizedBox(width: 10),
+                    Expanded(child: Text('Rest over. Start your next set', style: numeral(24, color: Colors.white))),
+                    const Icon(Icons.close, color: Colors.white70, size: 20),
+                  ],
+                ),
+              ),
+            ),
+          );
+        }
         return Container(
-          color: timer.justFinished ? C.green : C.mat,
-          padding: const EdgeInsets.fromLTRB(16, 6, 12, 6),
+          color: C.mat,
+          padding: const EdgeInsets.fromLTRB(16, 4, 12, 4),
           child: Row(
             children: [
-              Text(timer.justFinished ? 'Rest over. Next set' : 'Rest timer',
-                  style: timer.justFinished
-                      ? numeral(24, color: Colors.white)
-                      : Theme.of(context).textTheme.labelMedium?.copyWith(color: C.dust)),
-              const Spacer(),
+              Expanded(
+                child: Text('Rest starts when you tick a set. Or start one:',
+                    style: Theme.of(context).textTheme.labelSmall),
+              ),
               for (final s in [60, 75, 90])
                 Padding(
                   padding: const EdgeInsets.only(left: 6),
                   child: ActionChip(
+                    visualDensity: VisualDensity.compact,
                     label: Text('${s}s', style: const TextStyle(fontWeight: FontWeight.w600)),
                     onPressed: () => timer.start(s),
                   ),

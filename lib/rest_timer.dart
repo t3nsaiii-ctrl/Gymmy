@@ -14,6 +14,7 @@ class RestTimer extends ChangeNotifier {
   DateTime? _end;
   int _total = 0;
   Timer? _ticker;
+  Timer? _clearDone;
   bool justFinished = false;
 
   bool get running => _end != null;
@@ -28,8 +29,9 @@ class RestTimer extends ChangeNotifier {
     _total = seconds;
     _end = DateTime.now().add(Duration(seconds: seconds));
     justFinished = false;
+    _clearDone?.cancel();
     HapticFeedback.selectionClick();
-    WakelockPlus.enable();
+    WakelockPlus.enable().catchError((_) {});
     _ticker?.cancel();
     _ticker = Timer.periodic(const Duration(milliseconds: 200), (_) => _tick());
     notifyListeners();
@@ -44,9 +46,10 @@ class RestTimer extends ChangeNotifier {
 
   void stop() {
     _ticker?.cancel();
+    _clearDone?.cancel();
     _end = null;
     justFinished = false;
-    WakelockPlus.disable();
+    WakelockPlus.disable().catchError((_) {});
     notifyListeners();
   }
 
@@ -55,8 +58,14 @@ class RestTimer extends ChangeNotifier {
       _ticker?.cancel();
       _end = null;
       justFinished = true;
-      WakelockPlus.disable();
+      WakelockPlus.disable().catchError((_) {});
       _alert();
+      // Show "rest over" briefly, then go back to the quiet idle state by itself.
+      _clearDone?.cancel();
+      _clearDone = Timer(const Duration(seconds: 6), () {
+        justFinished = false;
+        notifyListeners();
+      });
     }
     notifyListeners();
   }
@@ -72,6 +81,7 @@ class RestTimer extends ChangeNotifier {
   @override
   void dispose() {
     _ticker?.cancel();
+    _clearDone?.cancel();
     super.dispose();
   }
 }
