@@ -46,7 +46,7 @@ class RestoreSummary {
 
 /// Restores a backup made by [buildBackup]. Logs, weights and program progress
 /// are replaced by the backup's; photos are added (existing ones are kept).
-Future<RestoreSummary> restoreBackup(Uint8List zip, AppStore store, ProgramStore prog) async {
+Future<RestoreSummary> restoreBackup(Uint8List zip, AppStore store, Programs prog) async {
   final arch = ZipDecoder().decodeBytes(zip);
   final dataFile = arch.findFile('data.json');
   if (dataFile == null) throw const FormatException('This file is not a Gymmy backup.');
@@ -54,7 +54,7 @@ Future<RestoreSummary> restoreBackup(Uint8List zip, AppStore store, ProgramStore
   if (meta['app'] != _appId) throw const FormatException('This file is not a Gymmy backup.');
 
   final prefs = await SharedPreferences.getInstance();
-  for (final k in ['workouts', 'weights', 'restSeconds', 'goalWeight', 'getlean_logs']) {
+  for (final k in ['workouts', 'weights', 'restSeconds', 'goalWeight', 'activeProgram', for (final m in programs) m.logsKey]) {
     await prefs.remove(k);
   }
   final data = (meta['prefs'] as Map<String, dynamic>);
@@ -92,7 +92,7 @@ Future<RestoreSummary> restoreBackup(Uint8List zip, AppStore store, ProgramStore
 }
 
 /// Bottom sheet with "Save backup" and "Restore from backup".
-Future<void> showBackupSheet(BuildContext context, AppStore store, ProgramStore prog) {
+Future<void> showBackupSheet(BuildContext context, AppStore store, Programs prog) {
   return showModalBottomSheet(
     context: context,
     showDragHandle: true,
@@ -103,7 +103,7 @@ Future<void> showBackupSheet(BuildContext context, AppStore store, ProgramStore 
 
 class _BackupSheet extends StatefulWidget {
   final AppStore store;
-  final ProgramStore prog;
+  final Programs prog;
   const _BackupSheet({required this.store, required this.prog});
   @override
   State<_BackupSheet> createState() => _BackupSheetState();
@@ -152,7 +152,7 @@ class _BackupSheetState extends State<_BackupSheet> {
       builder: (ctx) => AlertDialog(
         title: const Text('Restore from backup?'),
         content: const Text(
-            'Your workout logs, weights and Get Lean progress on this device will be replaced by the backup. '
+            'Your workout logs, weights and program progress on this device will be replaced by the backup. '
             'Photos from the backup are added; photos already here are kept.'),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
@@ -206,7 +206,7 @@ class _BackupSheetState extends State<_BackupSheet> {
             Text('Backup and restore', style: tt.headlineSmall),
             const SizedBox(height: 6),
             Text(
-              'A backup is one .zip file with your workouts, Get Lean progress, weights, settings and all $photos progress photos. '
+              'A backup is one .zip file with your workouts, program progress, weights, settings and all $photos progress photos. '
               'Use it to keep a safe copy, or to move everything to another phone or browser.',
               style: tt.bodySmall,
             ),

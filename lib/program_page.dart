@@ -13,24 +13,25 @@ import 'theme.dart';
 
 class ProgramPage extends StatelessWidget {
   final AppStore store;
-  final ProgramStore prog;
+  final Programs progs;
   final RestTimer timer;
   final ValueChanged<int> goToTab;
-  const ProgramPage({super.key, required this.store, required this.prog, required this.timer, required this.goToTab});
+  const ProgramPage({super.key, required this.store, required this.progs, required this.timer, required this.goToTab});
 
-  void _open(BuildContext context, ProgDay d) => Navigator.push(
+  void _open(BuildContext context, ProgramStore prog, ProgDay d) => Navigator.push(
       context, MaterialPageRoute(builder: (_) => ProgramDayPage(prog: prog, day: d, timer: timer)));
 
-  Future<void> _menu(BuildContext context, String v) async {
-    if (v == 'guide') showGuide(context);
-    if (v == 'backup') showBackupSheet(context, store, prog);
+  Future<void> _menu(BuildContext context, ProgramStore prog, String v) async {
+    if (v == 'guide') showGuide(context, prog.meta);
+    if (v == 'backup') showBackupSheet(context, store, progs);
+    if (v == 'switch') _pickProgram(context);
     if (v == 'reset') {
       final ok = await showDialog<bool>(
         context: context,
         builder: (ctx) => AlertDialog(
           title: const Text('Reset program?'),
-          content: const Text(
-              'This clears every logged set and completed day in Get Lean. Your weight log and photos stay.'),
+          content: Text(
+              'This clears every logged set and completed day in ${prog.meta.title}. Your other programs, weight log and photos stay.'),
           actions: [
             TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
             FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Reset program')),
@@ -41,23 +42,97 @@ class ProgramPage extends StatelessWidget {
     }
   }
 
+  void _pickProgram(BuildContext context) {
+    final tt = Theme.of(context).textTheme;
+    showModalBottomSheet(
+      context: context,
+      showDragHandle: true,
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Padding(
+                padding: const EdgeInsets.only(left: 4, bottom: 12),
+                child: Text('Programs', style: tt.headlineSmall),
+              ),
+              for (final p in progs.all) ...[
+                Material(
+                  color: p == progs.active ? C.steel : C.mat,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(16),
+                    side: p == progs.active ? const BorderSide(color: C.red, width: 2) : BorderSide.none,
+                  ),
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(16),
+                    onTap: () {
+                      progs.setActive(p.meta.id);
+                      Navigator.pop(ctx);
+                    },
+                    child: Padding(
+                      padding: const EdgeInsets.all(16),
+                      child: Row(children: [
+                        Expanded(
+                          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                            Text(p.meta.title, style: numeral(26)),
+                            const SizedBox(height: 2),
+                            Text(p.meta.summary, style: tt.bodySmall),
+                            const SizedBox(height: 10),
+                            LinearProgressIndicator(
+                                value: p.completedCount / p.totalDays,
+                                minHeight: 6,
+                                borderRadius: BorderRadius.circular(3)),
+                            const SizedBox(height: 4),
+                            Text('${p.completedCount} of ${p.totalDays} workouts done', style: tt.labelSmall),
+                          ]),
+                        ),
+                        const SizedBox(width: 12),
+                        Icon(p == progs.active ? Icons.check_circle : Icons.circle_outlined,
+                            color: p == progs.active ? C.red : C.dust),
+                      ]),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 10),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final tt = Theme.of(context).textTheme;
     return ListenableBuilder(
-      listenable: prog,
+      listenable: Listenable.merge([progs, ...progs.all]),
       builder: (context, _) {
+        final prog = progs.active;
+        final meta = prog.meta;
         final next = prog.nextDay;
         final done = prog.completedCount;
-        final wave = next?.wave ?? 4;
-        final checkpoint = next == null || (next.day == 1 && (next.week - 1) % 3 == 0);
+        final wave = next == null ? prog.blockCount : prog.blockOf(next.week);
+        final checkpoint =
+            next == null || (next.day == 1 && (next.week - 1) % meta.weeksPerBlock == 0);
         return Scaffold(
           appBar: AppBar(
-            title: const Text('Get Lean'),
+            title: InkWell(
+              onTap: () => _pickProgram(context),
+              borderRadius: BorderRadius.circular(8),
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                Text(meta.title),
+                const SizedBox(width: 4),
+                const Icon(Icons.expand_more, color: C.dust),
+              ]),
+            ),
             actions: [
               PopupMenuButton<String>(
-                onSelected: (v) => _menu(context, v),
+                onSelected: (v) => _menu(context, prog, v),
                 itemBuilder: (_) => const [
+                  PopupMenuItem(value: 'switch', child: Text('Switch program')),
                   PopupMenuItem(value: 'guide', child: Text('How to read the program')),
                   PopupMenuItem(value: 'backup', child: Text('Backup and restore')),
                   PopupMenuItem(value: 'reset', child: Text('Reset program')),
@@ -75,13 +150,13 @@ class ProgramPage extends StatelessWidget {
                   Text(next == null ? 'Done' : 'Week ${next.week}', style: numeral(64)),
                   Padding(
                     padding: const EdgeInsets.only(left: 8, bottom: 6),
-                    child: Text(next == null ? 'all 12 weeks' : 'of 12',
+                    child: Text(next == null ? 'all ${prog.weeks.length} weeks' : 'of ${prog.weeks.length}',
                         style: numeral(24, color: C.dust, w: FontWeight.w600)),
                   ),
                   const Spacer(),
                   Padding(
                     padding: const EdgeInsets.only(bottom: 6),
-                    child: Text('$done/60', style: numeral(24, w: FontWeight.w600)),
+                    child: Text('$done/${prog.totalDays}', style: numeral(24, w: FontWeight.w600)),
                   ),
                 ],
               ),
@@ -89,7 +164,7 @@ class ProgramPage extends StatelessWidget {
               _WaveBar(prog: prog),
               const SizedBox(height: 16),
               if (next != null)
-                _NextWorkout(day: next, onTap: () => _open(context, next))
+                _NextWorkout(day: next, onTap: () => _open(context, prog, next))
               else
                 Text('You finished the program. Take your final photos and compare them with week 1.',
                     style: tt.bodyLarge),
@@ -101,14 +176,14 @@ class ProgramPage extends StatelessWidget {
                       ? 'Final check-in'
                       : next.week == 1
                           ? 'Before you start'
-                          : 'Wave ${next.wave} check-in',
+                          : '${meta.blockName} ${prog.blockOf(next.week)} check-in',
                   onPhotos: () => goToTab(3),
                   onWeight: () => goToTab(2),
                 ),
               ],
 
-              SectionTitle('Wave $wave'),
-              Text(waveFocus[wave]!, style: tt.bodyMedium?.copyWith(color: C.dust)),
+              SectionTitle('${meta.blockName} $wave'),
+              Text(meta.focus[wave] ?? '', style: tt.bodyMedium?.copyWith(color: C.dust)),
 
               const SectionTitle('Main lifts'),
               _KeyLifts(prog: prog),
@@ -127,7 +202,7 @@ class ProgramPage extends StatelessWidget {
                     const SizedBox(width: 4),
                     Text('next', style: tt.labelSmall),
                   ])),
-              _ScheduleGrid(prog: prog, next: next, onOpen: (d) => _open(context, d)),
+              _ScheduleGrid(prog: prog, next: next, onOpen: (d) => _open(context, prog, d)),
             ],
           ),
         );
@@ -136,7 +211,7 @@ class ProgramPage extends StatelessWidget {
   }
 }
 
-/// 12 segments, grouped into 4 waves; each fills as that week's workouts are done.
+/// One segment per week, grouped by wave/phase; each fills as that week's workouts are done.
 class _WaveBar extends StatelessWidget {
   final ProgramStore prog;
   const _WaveBar({required this.prog});
@@ -144,21 +219,21 @@ class _WaveBar extends StatelessWidget {
   Widget build(BuildContext context) {
     return Row(
       children: [
-        for (var w = 0; w < 12; w++) ...[
+        for (var w = 0; w < prog.weeks.length; w++) ...[
           Expanded(
             child: Container(
               height: 10,
               decoration: BoxDecoration(color: C.steel, borderRadius: BorderRadius.circular(3)),
               alignment: Alignment.centerLeft,
               child: FractionallySizedBox(
-                widthFactor: prog.weeks[w].where(prog.isDone).length / 5,
+                widthFactor: prog.weeks[w].where(prog.isDone).length / prog.weeks[w].length,
                 child: Container(
                     decoration:
                         BoxDecoration(color: C.red, borderRadius: BorderRadius.circular(3))),
               ),
             ),
           ),
-          if (w < 11) SizedBox(width: (w + 1) % 3 == 0 ? 10 : 3),
+          if (w < prog.weeks.length - 1) SizedBox(width: (w + 1) % prog.meta.weeksPerBlock == 0 ? 10 : 3),
         ],
       ],
     );
@@ -235,7 +310,7 @@ class _Checkpoint extends StatelessWidget {
         children: [
           Text(title, style: tt.titleMedium),
           const SizedBox(height: 2),
-          Text('Take progress photos and log a morning weight so each wave has a comparison point.',
+          Text('Take progress photos and log a morning weight so you have a comparison point.',
               style: tt.bodySmall),
           Row(children: [
             TextButton.icon(
@@ -260,7 +335,7 @@ class _KeyLifts extends StatelessWidget {
   Widget build(BuildContext context) {
     final tt = Theme.of(context).textTheme;
     final tiles = <Widget>[];
-    keyLifts.forEach((label, names) {
+    prog.meta.keyLifts.forEach((label, names) {
       final series = prog.topWeightByWeek(names);
       final logged = [for (final v in series) if (v != null) v];
       final best = logged.isEmpty ? null : logged.reduce(math.max);
@@ -304,7 +379,7 @@ class _KeyLifts extends StatelessWidget {
       Row(children: [Expanded(child: tiles[2]), const SizedBox(width: 10), Expanded(child: tiles[3])]),
       Padding(
         padding: const EdgeInsets.only(top: 8, left: 4),
-        child: Text('Heaviest logged set each week, weeks 1–12', style: tt.labelSmall),
+        child: Text('Heaviest logged set each week, weeks 1–${prog.weeks.length}', style: tt.labelSmall),
       ),
     ]);
   }
@@ -360,10 +435,11 @@ class _ScheduleGrid extends StatelessWidget {
     final tt = Theme.of(context).textTheme;
     final rows = <Widget>[];
     for (var w = 0; w < prog.weeks.length; w++) {
-      if (w % 3 == 0) {
+      final per = prog.meta.weeksPerBlock;
+      if (w % per == 0) {
         rows.add(Padding(
           padding: EdgeInsets.only(top: w == 0 ? 0 : 14, bottom: 6, left: 2),
-          child: Text('Wave ${w ~/ 3 + 1}, weeks ${w + 1}–${w + 3}',
+          child: Text('${prog.meta.blockName} ${w ~/ per + 1}, weeks ${w + 1}–${(w + per).clamp(1, prog.weeks.length)}',
               style: tt.labelMedium?.copyWith(color: C.dust)),
         ));
       }
@@ -378,8 +454,8 @@ class _ScheduleGrid extends StatelessWidget {
             Row(children: [
               Text('Week ${w + 1}', style: numeral(20, w: FontWeight.w600)),
               const Spacer(),
-              Text(doneCount == 5 ? 'Complete' : '$doneCount of 5 done',
-                  style: tt.labelSmall?.copyWith(color: doneCount == 5 ? C.green : C.dust)),
+              Text(doneCount == prog.weeks[w].length ? 'Complete' : '$doneCount of ${prog.weeks[w].length} done',
+                  style: tt.labelSmall?.copyWith(color: doneCount == prog.weeks[w].length ? C.green : C.dust)),
             ]),
             const SizedBox(height: 8),
             Row(children: [
@@ -392,7 +468,7 @@ class _ScheduleGrid extends StatelessWidget {
                     onTap: () => onOpen(d),
                   ),
                 ),
-                if (d.day < 5) const SizedBox(width: 6),
+                if (d.day < prog.weeks[w].length) const SizedBox(width: 6),
               ],
             ]),
           ],
@@ -455,7 +531,7 @@ class _DayCell extends StatelessWidget {
   }
 }
 
-void showGuide(BuildContext context) {
+void showGuide(BuildContext context, [ProgramMeta? meta]) {
   final tt = Theme.of(context).textTheme;
   Widget item(Color c, String title, String text) => Padding(
         padding: const EdgeInsets.only(bottom: 14),
@@ -481,14 +557,12 @@ void showGuide(BuildContext context) {
           Text('How to read the program', style: tt.headlineSmall),
           const SizedBox(height: 16),
           item(C.green, 'Conditioning and warm-up', 'Get your heart rate up first, while you are fresh.'),
-          item(C.yellow, 'Prehab and core', 'Smaller stability and core work. Go through it as a circuit.'),
-          item(C.red, 'Main lift', 'The big barbell movement of the day. Start light and only add weight if form and tempo hold.'),
+          item(C.yellow, 'Prehab and core', 'Smaller stability and core work.'),
+          item(C.red, 'Main lifts', 'The big movements of the day. Start light and only add weight if your form holds.'),
           item(C.blue, 'Supersets and circuits',
               'Do one set of each exercise in order, take the listed rest, then repeat for the number of sets.'),
           const Divider(height: 24),
-          item(C.chalk, 'RPE', 'How hard the set should feel out of 10. RPE 7 is a 7/10 effort with a few reps left.'),
-          item(C.chalk, 'Tempo', 'How fast to move, usually the lowering part, e.g. "4s to bottom position".'),
-          item(C.chalk, 'Warm-up sets', 'Lighter sets before your work sets. You do not need to log them.'),
+          for (final (t, x) in (meta ?? programs.first).guide) item(C.chalk, t, x),
         ]),
       ),
     ),
@@ -519,7 +593,7 @@ class ProgramDayPage extends StatelessWidget {
         actions: [
           IconButton(
               tooltip: 'How to read the program',
-              onPressed: () => showGuide(context),
+              onPressed: () => showGuide(context, prog.meta),
               icon: const Icon(Icons.help_outline)),
         ],
       ),
@@ -699,7 +773,10 @@ class _ExerciseCard extends StatelessWidget {
     final rest = ex.restSeconds;
     final allDone = sets.every((s) => s.done);
     final gname = day.groups[g].name.toLowerCase();
-    final compact = gname.startsWith('conditioning') || gname.startsWith('warm') || gname.startsWith('prehab');
+    final compact = gname.startsWith('conditioning') ||
+        gname.startsWith('warm') ||
+        gname.startsWith('prehab') ||
+        gname.startsWith('core');
 
     Widget spec(String label, String value, {Widget? trailing}) => Padding(
           padding: const EdgeInsets.only(right: 18, bottom: 8),
@@ -745,7 +822,7 @@ class _ExerciseCard extends StatelessWidget {
           Wrap(
             children: [
               spec('Sets', ex.sets.isEmpty ? '–' : ex.sets),
-              spec('Reps', ex.repsLabel),
+              spec('Reps', ex.repsLabel.isEmpty ? 'Your choice' : ex.repsLabel),
               if (ex.rpe.isNotEmpty) spec('RPE', ex.rpe),
               if (ex.tempo.isNotEmpty) spec('Tempo', ex.tempo),
               if (ex.rest.isNotEmpty)

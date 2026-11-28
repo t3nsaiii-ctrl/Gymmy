@@ -4,7 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// ---------- Program definition (loaded from assets/get_lean.json) ----------
+/// ---------- Program definitions (loaded from assets/<program>.json) ----------
 
 class ProgExercise {
   final String name, notes, wuSets, wuReps, sets, reps, rpe, tempo, rest;
@@ -81,27 +81,92 @@ class ProgDay {
             .map((g) => ProgGroup.fromJson(g as Map<String, dynamic>))
             .toList();
   String get key => '$week-$day';
-  int get wave => (week - 1) ~/ 3 + 1;
 }
 
-const waveFocus = {
-  1: 'Foundation: slow tempo on the big barbell lifts, lighter weights and lower volume. '
-      'Learn the movements; each week builds to the hardest week 3.',
-  2: 'Pause squats and pause bench to build strength at the sticking point. '
-      'Drop sets appear in accessories, and the met con is a descending-rep circuit (10 down to 1).',
-  3: 'Wave loading on the main lifts (heavier repeats of a rep pair, then a back-off set). '
-      'Steady-state treadmill work plus a building-rep circuit.',
-  4: 'Power work: reps drop as weight climbs each set, with an optional new 1–3 rep max in week 12. '
-      'Contrast sets (slow reps into fast reps) and a 1-mile run finisher.',
-};
+/// Everything that differs between programs.
+class ProgramMeta {
+  final String id, title, asset, logsKey;
+  final String blockName; // "Wave" or "Phase"
+  final int weeksPerBlock;
+  final Map<int, String> focus; // block number -> summary
+  final Map<String, List<String>> keyLifts; // display name -> exercise names
+  final List<(String, String)> guide; // extra how-to notes (title, text)
+  final String summary;
+  const ProgramMeta({
+    required this.id,
+    required this.title,
+    required this.asset,
+    required this.logsKey,
+    required this.blockName,
+    required this.weeksPerBlock,
+    required this.focus,
+    required this.keyLifts,
+    required this.guide,
+    required this.summary,
+  });
+}
 
-/// Main lifts tracked across the program (display name → program exercise names).
-const keyLifts = {
-  'Squat': ['Barbell Squat', 'Barbell Pause Squat'],
-  'Bench': ['Barbell Bench Press', 'Barbell Bench Press Pause on Chest'],
-  'Deadlift': ['Barbell Deadlift'],
-  'Overhead Press': ['Barbell Overhead Press', 'Standing Barbell Overhead Press'],
-};
+const programs = [
+  ProgramMeta(
+    id: 'get_lean',
+    title: 'Get Lean',
+    asset: 'assets/get_lean.json',
+    logsKey: 'getlean_logs',
+    blockName: 'Wave',
+    weeksPerBlock: 3,
+    summary: '12 weeks, 5 workouts a week. Fat loss while building strength.',
+    focus: {
+      1: 'Foundation: slow tempo on the big barbell lifts, lighter weights and lower volume. '
+          'Learn the movements; each week builds to the hardest week 3.',
+      2: 'Pause squats and pause bench to build strength at the sticking point. '
+          'Drop sets appear in accessories, and the met con is a descending-rep circuit (10 down to 1).',
+      3: 'Wave loading on the main lifts (heavier repeats of a rep pair, then a back-off set). '
+          'Steady-state treadmill work plus a building-rep circuit.',
+      4: 'Power work: reps drop as weight climbs each set, with an optional new 1–3 rep max in week 12. '
+          'Contrast sets (slow reps into fast reps) and a 1-mile run finisher.',
+    },
+    keyLifts: {
+      'Squat': ['Barbell Squat', 'Barbell Pause Squat'],
+      'Bench': ['Barbell Bench Press', 'Barbell Bench Press Pause on Chest'],
+      'Deadlift': ['Barbell Deadlift'],
+      'Overhead Press': ['Barbell Overhead Press', 'Standing Barbell Overhead Press'],
+    },
+    guide: [
+      ('RPE', 'How hard the set should feel out of 10. RPE 7 is a 7/10 effort with a few reps left.'),
+      ('Tempo', 'How fast to move, usually the lowering part, e.g. "4s to bottom position".'),
+      ('Warm-up sets', 'Lighter sets before your work sets. You do not need to log them.'),
+    ],
+  ),
+  ProgramMeta(
+    id: 'ascension',
+    title: 'Ascension',
+    asset: 'assets/ascension.json',
+    logsKey: 'ascension_logs',
+    blockName: 'Phase',
+    weeksPerBlock: 4,
+    summary: '16 weeks in 4 phases, 4 sessions a week.',
+    focus: {
+      1: 'Upper and lower split with A and B days. 3 sets of 10 on almost everything, '
+          'with timed holds for core work.',
+      2: 'New split: lower, push, pull and full body. Still 3 sets of 10, with arm and leg supersets.',
+      3: 'Lower, upper, back and all-round days, including a close-grip row drop set. '
+          'Sets and reps aren\'t set in your plan yet: 3 sets are shown, so log the reps you do.',
+      4: 'Lower, upper, back and all-round days with new variations. '
+          'Sets and reps aren\'t set in your plan yet: 3 sets are shown, so log the reps you do.',
+    },
+    keyLifts: {
+      'Squat': ['Barbell Back Squat'],
+      'Bench': ['Barbell Bench Press'],
+      'Deadlift': ['Barbell Deadlift', 'Dumbbell Deadlift'],
+      'Hip Thrust': ['Barbell Hip Thrust'],
+    },
+    guide: [
+      ('Rest', 'About 90 seconds between sets. No rest between exercises in a superset until you finish the whole superset.'),
+      ('Substitutions', 'Feel free to swap in an equivalent exercise.'),
+      ('Weigh-ins', 'Record your weight daily, ideally in the morning when you wake up.'),
+    ],
+  ),
+];
 
 /// ---------- Logged progress ----------
 
@@ -131,12 +196,14 @@ class DayLog {
 }
 
 class ProgramStore extends ChangeNotifier {
+  final ProgramMeta meta;
+  ProgramStore(this.meta);
   late List<List<ProgDay>> weeks;
   late SharedPreferences _p;
   Map<String, DayLog> logs = {};
 
   Future<void> load() async {
-    final raw = jsonDecode(await rootBundle.loadString('assets/get_lean.json'));
+    final raw = jsonDecode(await rootBundle.loadString(meta.asset));
     weeks = (raw['weeks'] as List)
         .map((w) => (w as List).map((d) => ProgDay.fromJson(d as Map<String, dynamic>)).toList())
         .toList();
@@ -146,7 +213,7 @@ class ProgramStore extends ChangeNotifier {
 
   void _readLogs() {
     logs = {};
-    final s = _p.getString('getlean_logs');
+    final s = _p.getString(meta.logsKey);
     if (s != null) {
       logs = (jsonDecode(s) as Map<String, dynamic>)
           .map((k, v) => MapEntry(k, DayLog.fromJson(v as Map<String, dynamic>)));
@@ -161,6 +228,9 @@ class ProgramStore extends ChangeNotifier {
   }
 
   List<ProgDay> get allDays => [for (final w in weeks) ...w];
+  int get totalDays => allDays.length;
+  int get blockCount => (weeks.length / meta.weeksPerBlock).ceil();
+  int blockOf(int week) => (week - 1) ~/ meta.weeksPerBlock + 1;
   int get completedCount => logs.values.where((l) => l.completed != null).length;
   bool isDone(ProgDay d) => logs[d.key]?.completed != null;
 
@@ -186,7 +256,7 @@ class ProgramStore extends ChangeNotifier {
     logs.removeWhere((k, v) =>
         v.completed == null &&
         v.sets.values.every((l) => l.every((s) => !s.done && s.kg == null && s.reps.isEmpty)));
-    _p.setString('getlean_logs', jsonEncode(logs.map((k, v) => MapEntry(k, v.toJson()))));
+    _p.setString(meta.logsKey, jsonEncode(logs.map((k, v) => MapEntry(k, v.toJson()))));
     notifyListeners();
   }
 
@@ -241,5 +311,47 @@ class ProgramStore extends ChangeNotifier {
   void reset() {
     logs.clear();
     save();
+  }
+}
+
+
+/// All programs plus which one is active.
+class Programs extends ChangeNotifier {
+  final List<ProgramStore> all = [for (final m in programs) ProgramStore(m)];
+  late SharedPreferences _p;
+  int _active = 0;
+
+  Future<void> load() async {
+    for (final p in all) {
+      await p.load();
+    }
+    _p = await SharedPreferences.getInstance();
+    _readActive();
+  }
+
+  void _readActive() {
+    final id = _p.getString('activeProgram');
+    final i = all.indexWhere((p) => p.meta.id == id);
+    _active = i < 0 ? 0 : i;
+  }
+
+  ProgramStore get active => all[_active];
+
+  void setActive(String id) {
+    final i = all.indexWhere((p) => p.meta.id == id);
+    if (i < 0) return;
+    _active = i;
+    _p.setString('activeProgram', id);
+    notifyListeners();
+  }
+
+  /// Re-read everything after a backup restore.
+  Future<void> reload() async {
+    for (final p in all) {
+      await p.reload();
+    }
+    await _p.reload();
+    _readActive();
+    notifyListeners();
   }
 }

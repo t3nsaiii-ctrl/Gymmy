@@ -21,7 +21,7 @@ class C {
     final n = name.toLowerCase();
     if (n.startsWith('exercise')) return red;
     if (n.startsWith('superset') || n.startsWith('circuit')) return blue;
-    if (n.startsWith('prehab')) return yellow;
+    if (n.startsWith('prehab') || n.startsWith('core')) return yellow;
     return green; // conditioning / warmup
   }
 }

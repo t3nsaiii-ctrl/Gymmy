@@ -14,7 +14,7 @@ final _dateFmt = DateFormat('EEE d MMM yyyy');
 
 class PhotosPage extends StatelessWidget {
   final AppStore store;
-  final ProgramStore prog;
+  final Programs prog;
   const PhotosPage({super.key, required this.store, required this.prog});
 
   Future<void> _delete(BuildContext context, CheckIn c) async {

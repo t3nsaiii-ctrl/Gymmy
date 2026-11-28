@@ -20,14 +20,14 @@ Future<void> main() async {
   ));
   final store = AppStore();
   await store.load();
-  final prog = ProgramStore();
+  final prog = Programs();
   await prog.load();
   runApp(GymApp(store: store, prog: prog));
 }
 
 class GymApp extends StatelessWidget {
   final AppStore store;
-  final ProgramStore prog;
+  final Programs prog;
   const GymApp({super.key, required this.store, required this.prog});
 
   @override
@@ -53,7 +53,7 @@ class GymApp extends StatelessWidget {
 
 class HomeShell extends StatefulWidget {
   final AppStore store;
-  final ProgramStore prog;
+  final Programs prog;
   const HomeShell({super.key, required this.store, required this.prog});
   @override
   State<HomeShell> createState() => _HomeShellState();
@@ -76,7 +76,7 @@ class _HomeShellState extends State<HomeShell> {
   Widget build(BuildContext context) {
     final pages = [
       ProgramPage(
-          store: widget.store, prog: widget.prog, timer: _timer, goToTab: (i) => setState(() => _tab = i)),
+          store: widget.store, progs: widget.prog, timer: _timer, goToTab: (i) => setState(() => _tab = i)),
       WorkoutPage(store: widget.store, timer: _timer),
       WeightPage(store: widget.store),
       PhotosPage(store: widget.store, prog: widget.prog),
@@ -87,7 +87,7 @@ class _HomeShellState extends State<HomeShell> {
         selectedIndex: _tab,
         onDestinationSelected: (i) => setState(() => _tab = i),
         destinations: [
-          _dest(Icons.event_note_outlined, Icons.event_note, 'Get Lean', C.red),
+          _dest(Icons.event_note_outlined, Icons.event_note, 'Program', C.red),
           _dest(Icons.fitness_center_outlined, Icons.fitness_center, 'Free log', C.blue),
           _dest(Icons.monitor_weight_outlined, Icons.monitor_weight, 'Weight', C.yellow),
           _dest(Icons.photo_camera_outlined, Icons.photo_camera, 'Photos', C.green),
