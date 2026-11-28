@@ -125,6 +125,11 @@ class ProgramPage extends StatelessWidget {
               onTap: () => _pickProgram(context),
               borderRadius: BorderRadius.circular(8),
               child: Row(mainAxisSize: MainAxisSize.min, children: [
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(8),
+                  child: Image.asset('assets/icon/mark.png', width: 30, height: 30, semanticLabel: 'Gymmy'),
+                ),
+                const SizedBox(width: 10),
                 Text(meta.title),
                 const SizedBox(width: 4),
                 const Icon(Icons.expand_more, color: C.dust),
@@ -605,9 +610,9 @@ class ProgramDayPage extends StatelessWidget {
               icon: const Icon(Icons.help_outline)),
         ],
       ),
-      bottomNavigationBar: _MiniTimer(timer: timer),
       body: Column(
         children: [
+          _MiniTimer(timer: timer),
           Expanded(
             child: ListenableBuilder(
               listenable: prog,
@@ -732,9 +737,7 @@ class _MiniTimer extends StatelessWidget {
                     child: Container(color: C.red.withValues(alpha: 0.55)),
                   ),
                 ),
-                SafeArea(
-                  top: false,
-                  child: Padding(
+                Padding(
                     padding: const EdgeInsets.fromLTRB(18, 12, 10, 12),
                     child: Row(
                       children: [
@@ -757,7 +760,6 @@ class _MiniTimer extends StatelessWidget {
                       ],
                     ),
                   ),
-                ),
               ],
             ),
           );
@@ -767,9 +769,7 @@ class _MiniTimer extends StatelessWidget {
             color: C.green,
             child: InkWell(
               onTap: timer.stop,
-              child: SafeArea(
-                top: false,
-                child: Padding(
+              child: Padding(
                   padding: const EdgeInsets.fromLTRB(18, 16, 14, 16),
                   child: Row(
                     children: [
@@ -781,16 +781,13 @@ class _MiniTimer extends StatelessWidget {
                     ],
                   ),
                 ),
-              ),
             ),
           );
         } else {
           child = Container(
             key: const ValueKey('idle'),
             color: C.mat,
-            child: SafeArea(
-              top: false,
-              child: Padding(
+            child: Padding(
                 padding: const EdgeInsets.fromLTRB(16, 6, 12, 6),
                 child: Row(
                   children: [
@@ -810,18 +807,17 @@ class _MiniTimer extends StatelessWidget {
                   ],
                 ),
               ),
-            ),
           );
         }
         return AnimatedSwitcher(
           duration: const Duration(milliseconds: 260),
           switchInCurve: Curves.easeOutCubic,
           transitionBuilder: (w, anim) => SlideTransition(
-            position: Tween(begin: const Offset(0, 1), end: Offset.zero).animate(anim),
+            position: Tween(begin: const Offset(0, -1), end: Offset.zero).animate(anim),
             child: w,
           ),
           layoutBuilder: (current, previous) => Stack(
-            alignment: Alignment.bottomCenter,
+            alignment: Alignment.topCenter,
             children: [...previous, if (current != null) current],
           ),
           child: KeyedSubtree(key: ValueKey(state), child: child),
