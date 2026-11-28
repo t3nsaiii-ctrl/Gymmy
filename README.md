@@ -1,5 +1,7 @@
 # Gymmy
 
+> **👉 New to this project (person or AI)? Read [`HANDOVER.md`](HANDOVER.md) first.**
+
 Personal cross-platform (Flutter) gym tracker.
 
 - **Get Lean** – the 12-week Get Lean program (4 waves × 3 weeks, 5 workouts/week) with guided workouts, set logging, rest timer per exercise, and main-lift progress charts.
@@ -8,7 +10,7 @@ Personal cross-platform (Flutter) gym tracker.
 - **Photos** – front/side/back check-ins with an upper-body guide and ghost overlay, per-pose timeline (swipe / flipbook), side-by-side compare.
 - **Backup & restore** – one .zip with all data and photos.
 
-All data stays on the device.
+All data stays on the device. Programs: Get Lean (12 weeks) and Ascension (16 weeks). Also: rest-over notifications, workout notes and feel rating.
 
 > ⚠️ `assets/get_lean.json` is extracted from the purchased *Get Lean* guide by Barbell Brigade. Keep this repository **private**.
 

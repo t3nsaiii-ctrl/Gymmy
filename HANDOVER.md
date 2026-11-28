@@ -1,0 +1,133 @@
+# HANDOVER: read this first
+
+> For any AI assistant (Gemini, Claude, Copilot…) or developer picking up **Gymmy**.
+> Read this whole file before changing anything. Last updated: 28 Nov 2026, app version **1.3.1 (versionCode 2009)**.
+
+---
+
+## 1. What Gymmy is
+
+A personal, cross-platform **Flutter** gym tracker built for one user on an Android phone. All data stays on the device: no accounts, no server.
+
+| Tab | What it does |
+|---|---|
+| **Program** | Guided training programs with set logging. Two built in: **Get Lean** (12 weeks, 5 days/week) and **Ascension** (16 weeks in 4 phases, 4 days/week). Switch via the title dropdown. Each program keeps its own progress. |
+| **Free log** | Log any exercise by date; 60/75/90 s rest timer. |
+| **Weight** | Daily morning weigh-in, interactive graph (daily dots + 7-day trend + goal line, 1M/3M/All), history. |
+| **Photos** | Front/side/back progress check-ins with an upper-body guide overlay and "ghost" of the last photo; per-pose timeline (swipe/slider/flipbook); side-by-side compare. |
+
+Also: rest timer (bar pinned under the workout header; phone notification if the app is in the background), workout notes + "How did it feel?" 1–6 emoji rating, backup/restore to a single `.zip`.
+
+## 2. Critical rules (breaking these hurts the user)
+
+1. **Never change the Android signing key or the application ID.**
+   - Builds are signed with `android/app/gymmy-signing.keystore` (configured in `android/app/build.gradle.kts`, password `android`, alias `androiddebugkey`). It is committed on purpose (private repo). SHA-256: `5a964bdf98c821faa394b602f30f9bb72ae363e3356c70c661c8fbba1143ff03`.
+   - Application ID `app.gymmy.tracker` must stay (the *display name* is "Gymmy").
+   - A different key or ID means Android refuses the update, and the user has to uninstall, **losing all data** unless they restore a backup.
+2. **Always bump `version:` in `pubspec.yaml`** (e.g. `1.3.1+9` → `1.3.2+10`) for every build you give the user.
+3. **Always build with `--split-per-abi` and ship the arm64 APK.** Split builds get versionCode = 2000 + build number (arm64), e.g. 2009. A universal (non-split) build would get a *lower* versionCode (e.g. 9) and fail to install over the current app.
+4. **Keep the repo private.** `assets/get_lean.json` is extracted from a purchased guide (Barbell Brigade "Get Lean"). Don't publish it or the APK publicly. Ascension is the user's personal training plan.
+5. **Never lose user data.** Storage keys/JSON shapes (section 5) must stay backward-compatible. Add fields as optional, and don't rename keys.
+6. **Keep the UI clean.** The user likes the current minimal "plates & chalk" look. Ask before adding visual clutter.
+
+## 3. How to build and release
+
+**Toolchain used:** Flutter **3.50.1** (Dart 3.14), Android SDK platforms 35/36/37, build-tools 35.0.0, JDK 21.
+- Material widgets come from the **`material_ui`** package (Flutter ≥3.50 split it out): `import 'package:material_ui/material_ui.dart';`, not `package:flutter/material.dart`.
+- `compileSdk = 37` is required by `flutter_local_notifications` 23.
+- Core library desugaring is enabled (also required by notifications).
+
+```bash
+flutter pub get
+flutter analyze                       # must show no errors/warnings
+flutter build apk --release --split-per-abi
+# ship: build/app/outputs/flutter-apk/app-arm64-v8a-release.apk
+```
+
+Verify before shipping (this has gone wrong before):
+```bash
+aapt dump badging build/app/outputs/flutter-apk/app-arm64-v8a-release.apk | grep ^package   # check versionName/versionCode
+apksigner verify --print-certs <apk> | grep SHA-256                                          # must match the key above
+```
+
+**Distribution:** the APK lives on the **`downloads`** branch (orphan branch, only `Gymmy.apk` + `README.md`). The user's permanent link is
+`https://github.com/t3nsaiii-ctrl/Gymmy/raw/downloads/Gymmy.apk` (needs GitHub sign-in; repo is private).
+To release: commit code to `main`, then replace `Gymmy.apk` on `downloads`, update its README version line, and push. GitHub Releases were not available to the previous assistant's session, but you can use them if you have access.
+
+**Icons:** `dart run flutter_launcher_icons` (config at the bottom of `pubspec.yaml`, sources in `assets/icon/`).
+**Launch screen:** `dart run flutter_native_splash:create` (config in `pubspec.yaml`).
+
+**Web:** builds and works (`flutter build web --release --no-web-resources-cdn`, then set `<base href="./">` in `build/web/index.html`). It must be hosted over https (e.g. Netlify Drop) for the camera to work. **Parked** by the user for now.
+**iOS:** project config is in place (camera usage strings, icons) but has never been built: it needs a Mac + Xcode. **Parked.**
+
+## 4. Code map (`lib/`)
+
+| File | Purpose |
+|---|---|
+| `main.dart` | App start, theme, 4-tab shell, loads stores, inits notifications, phone-width layout on wide screens. |
+| `theme.dart` | Design tokens `C` (colours), fonts, `buildTheme()`, `numeral()` text style, `SectionTitle`, `PlateDot`. |
+| `program.dart` | Program model: `ProgramMeta` (per-program settings) + `programs` list, `ProgDay/ProgGroup/ProgExercise`, logs (`DayLog`, `SetLog`), `ProgramStore` (one program), `Programs` (all + active). Rest/sets/reps parsing. |
+| `program_page.dart` | Program home (hero, wave/phase bar, next workout, check-in prompt, main-lift charts, schedule grid, program switcher, guide sheet) and the workout screen (`ProgramDayPage`, rest bar `_MiniTimer`, exercise cards, set rows, round markers). |
+| `rest_timer.dart` | `RestTimer` (wall-clock based, wakelock, finish alert, app-lifecycle → notification) and the Free-log `RestTimerCard`. |
+| `notifications.dart` | `RestNotifier`: schedules/cancels the "Rest over" system notification (exact alarm). |
+| `feel_notes.dart` | `FeelAndNotes` widget: 1–6 emoji scale + notes box; `feelScale`, `feelEmoji()`. |
+| `workout_page.dart` | Free log screen + add-exercise / log-set dialogs. |
+| `weight_page.dart` | Weight screen + interactive `WeightChart` (custom painter, scrubbing). |
+| `store.dart` | `AppStore`: free-log workouts, weights, goal, rest default, free-log day notes, photo cache/index, backup timestamp. |
+| `photos_page.dart` | Check-in list, `PoseImage`, `PoseTimelinePage`, `ComparePage`. |
+| `capture_page.dart` | Camera flow (front→side→back), self-timer, ghost overlay, retake. |
+| `body_overlay.dart` | Upper-body guide silhouette painter (side pose has arms stretched forward). |
+| `photo_store*.dart` | Photo storage abstraction: files on Android/iOS (`_io`), IndexedDB on web (`_web`), chosen by conditional import. |
+| `backup.dart` | Build/restore backup `.zip` (`data.json` with all prefs + `photos/<id>/<pose>.jpg`) and the backup sheet. |
+
+`assets/`: `get_lean.json`, `ascension.json` (program data), `fonts/` (Barlow, Barlow Condensed: TTF converted from fontsource), `icon/` (icon.png, foreground.png, mark.png, splash.png + SVG sources).
+`tools/`: Python scripts used to extract program data from the PDFs and to draw icons (paths inside are from the original sandbox; adjust before reuse).
+
+## 5. Data and storage (backward compatibility matters)
+
+**SharedPreferences keys:** `workouts` (free log, JSON map date→exercises), `weights` (date→kg), `goalWeight`, `restSeconds`, `dayNotes` (free-log date→{n: note, f: feel}), `activeProgram`, `lastBackup`, plus one log key per program: `getlean_logs`, `ascension_logs` (map `"week-day"`→`DayLog` JSON: `c` completed date, `s` sets `{"g.e": [[kg, reps, done], …]}`, `n` note, `f` feel 1–6).
+**Photos:** `<app documents>/progress_photos/<yyyy-MM-dd_HHmmss>/<front|side|back>.jpg` (IndexedDB `gym_tracker_photos` on web). Check-in IDs are parsed with a regex: `intl`'s `DateFormat.parse` can't parse `HHmmss`. This caused a real bug, now fixed.
+**Backup:** `restoreBackup()` clears the known keys, then writes every pref from the backup. If you add a new pref key, add it to that list in `backup.dart`. The backup `app` id is `gym_tracker_backup`; keep it so old backups restore.
+
+## 6. Adding or editing a program
+
+1. Create `assets/<id>.json` in the same shape as `ascension.json`: `{"title", "weeks": [[{"week","day","name","groups":[{"name","note","exercises":[{"name","notes","wuSets","wuReps","sets","reps","rpe","tempo","rest"}]}]}]]}`. Expand every week (don't use templates), so each week's day has its own log.
+2. Register it in `pubspec.yaml` assets and add a `ProgramMeta` to `programs` in `program.dart` (unique `id` and `logsKey`, `blockName` "Wave"/"Phase", `weeksPerBlock`, `focus` text per block, 4 `keyLifts`, `guide` notes).
+3. Group naming drives colours and behaviour: `Exercise…/Exercises` → red; `Superset…/Circuit…` → blue; `Prehab…/Core` → yellow, shown as tappable rounds; `Conditioning/Warmup` → green rounds.
+4. Rest text is parsed to seconds by `parseRest()` (e.g. "90s", "1 - 2 minutes" → 60, "None…" → no timer).
+
+**Open item:** Ascension phases 3–4 have **no sets/reps** in the source PDF ("To do"). The app shows 3 sets with reps as "Your choice". When the user's coach provides numbers, update `tools/program_data/build_ascension.py` and regenerate `assets/ascension.json`.
+
+## 7. Design system ("plates & chalk")
+
+Dark graphite base with Olympic bumper-plate accents, each with a fixed meaning:
+- **Floor** `#181B1F` background, **Mat** `#21262B` surfaces, **Steel** `#2C3238` inputs, **Chalk** `#EDEFEA` text, **Dust** `#98A2AA` secondary text.
+- **Red** `#E5383B`: main lifts, program, primary actions, resting. **Blue** `#3A7BEA`: supersets/circuits, free log. **Yellow** `#F4C430`: prehab/core, body weight, trend line. **Green** `#2FB36A`: conditioning, photos, done/"go".
+- Type: **Barlow Condensed** for numbers/headings (`numeral()`), **Barlow** for text. Sentence case, short plain-English labels.
+- App icon: white condensed "G" on red with a rounded barbell behind it (`tools/icons/current_icon_D1.svg`). The user tried bold, cute, friendly and cartoon sets and chose this one. Options are also on a Claude design canvas.
+
+## 8. Testing approach
+
+- `flutter analyze` must stay clean.
+- Widget tests with screenshots were used to check UI (golden files written with `--update-goldens`, then inspected). To render real text, load fonts in the test with `FontLoader` from `assets/fonts/*.ttf`, plus MaterialIcons from the Flutter cache (and Noto Color Emoji for emoji). Test files were deleted after use; recreate as needed.
+- The rest timer uses wall-clock time (`DateTime.now()`), so tests need `tester.runAsync(Future.delayed…)` and then `pump(duration)`.
+- `wakelock_plus` and notification calls are wrapped so they don't throw in tests.
+- The web build was tested end-to-end with Playwright + Chromium's fake camera (`--use-fake-device-for-media-stream`).
+
+## 9. History (most recent first)
+
+1.3.1 branding (launch screen, logo by program name) and rest bar back on top · 1.3.0 notes + feel rating · 1.2.2 clear rest-started feedback · 1.2.1 icon D1 · 1.2.0 background "Rest over" notification · 1.1.2 clearer rest finish · 1.1.x Ascension + program switcher, icons · 1.0 Get Lean, weight graph, progress photos, timeline, backup, redesign. Earlier fixes: photos never listed (ID parsing), stale-download mix-ups (always verify the APK version).
+
+## 10. Ideas the user may ask for next
+
+- Daily morning reminder notification to weigh in.
+- Ascension phase 3–4 sets/reps once known.
+- Exporting weight/lift history (CSV).
+- Web/iPhone versions (parked; see section 3).
+- Sync between devices (currently none; backups are the way to move data).
+
+## 11. Repo layout and branches
+
+- `main`: source code (this file lives here).
+- `downloads`: the latest `Gymmy.apk` only.
+- Owner: `t3nsaiii-ctrl` (private).
