@@ -5,12 +5,33 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 
+import 'notifications.dart';
 import 'store.dart';
 import 'theme.dart';
 
 /// Rest timer between sets. Uses a wall-clock end time so it stays accurate
 /// even if frames are skipped. Keeps the screen awake while counting down.
-class RestTimer extends ChangeNotifier {
+class RestTimer extends ChangeNotifier with WidgetsBindingObserver {
+  RestTimer() {
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  /// While the app is in the background, let the phone notify you when rest ends.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.paused || state == AppLifecycleState.hidden) {
+      if (_end != null) RestNotifier.instance.scheduleRestOver(_end!);
+    } else if (state == AppLifecycleState.resumed) {
+      RestNotifier.instance.cancel();
+      // Rest ended while you were away: you already got the notification, so no second buzz.
+      if (_end != null && remaining == Duration.zero) {
+        _finish(alert: false);
+      } else {
+        notifyListeners();
+      }
+    }
+  }
+
   DateTime? _end;
   int _total = 0;
   Timer? _ticker;
@@ -31,6 +52,7 @@ class RestTimer extends ChangeNotifier {
     justFinished = false;
     _clearDone?.cancel();
     HapticFeedback.selectionClick();
+    RestNotifier.instance.ensurePermission();
     WakelockPlus.enable().catchError((_) {});
     _ticker?.cancel();
     _ticker = Timer.periodic(const Duration(milliseconds: 200), (_) => _tick());
@@ -55,11 +77,19 @@ class RestTimer extends ChangeNotifier {
 
   void _tick() {
     if (_end != null && remaining == Duration.zero) {
+      _finish();
+      return;
+    }
+    notifyListeners();
+  }
+
+  void _finish({bool alert = true}) {
+    {
       _ticker?.cancel();
       _end = null;
       justFinished = true;
       WakelockPlus.disable().catchError((_) {});
-      _alert();
+      if (alert) _alert();
       // Show "rest over" briefly, then go back to the quiet idle state by itself.
       _clearDone?.cancel();
       _clearDone = Timer(const Duration(seconds: 6), () {
@@ -80,6 +110,7 @@ class RestTimer extends ChangeNotifier {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _ticker?.cancel();
     _clearDone?.cancel();
     super.dispose();

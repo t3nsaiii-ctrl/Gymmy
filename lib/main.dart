@@ -1,6 +1,7 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'notifications.dart';
 import 'photos_page.dart';
 import 'program.dart';
 import 'program_page.dart';
@@ -20,6 +21,7 @@ Future<void> main() async {
   ));
   final store = AppStore();
   await store.load();
+  await RestNotifier.instance.init();
   final prog = Programs();
   await prog.load();
   runApp(GymApp(store: store, prog: prog));
