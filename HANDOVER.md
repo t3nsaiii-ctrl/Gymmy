@@ -1,7 +1,7 @@
 # HANDOVER: read this first
 
 > For any AI assistant (Gemini, Claude, Copilot…) or developer picking up **Gymmy**.
-> Read this whole file before changing anything. Last updated: 28 Nov 2026, app version **2.1.1 (versionCode 2014)**.
+> Read this whole file before changing anything. Last updated: 28 Nov 2026, app version **2.2.0 (versionCode 2015)**.
 
 ---
 
@@ -71,6 +71,7 @@ To release: commit code to `main`, then replace `Gymmy.apk` on `downloads`, upda
 | `program_page.dart` | Program home (hero, wave/phase bar, next workout, `_TodayShortcuts` weigh-in/photos row, `_WeekSummary`, main-lift charts, schedule grid, program switcher, guide sheet) and the workout screen (`ProgramDayPage`, rest bar `_MiniTimer`, exercise cards, set rows, round markers). |
 | `rest_timer.dart` | `RestTimer` (wall-clock based, wakelock, finish alert, app-lifecycle → notification) and the Free-log `RestTimerCard`. |
 | `notifications.dart` | `RestNotifier`: all system notifications. IDs: `1001` rest over, `2000–2006` next 7 morning weigh-ins (re-synced on app open/resume, weight logged, setting change; today skipped once logged), `3001` photo check-in (cancelled when a photo is saved). Channels `rest_timer`, `reminders`. |
+| `swap_sheet.dart` | Swap-exercise sheet and suggested alternatives by movement (`swapSuggestions`). Swaps live in `ProgramStore`: per-workout in `DayLog.swaps` (JSON `w`, key `"g.e"`), rest-of-program as `SwapRule`s in pref `<logsKey>_swaps`. Always use `prog.exerciseAt()/nameAt()` for the exercise actually done (history, pre-fill and lift charts follow it). |
 | `feel_notes.dart` | `FeelAndNotes` widget: 1–6 emoji scale + notes box; `feelScale`, `feelEmoji()`. |
 | `workout_page.dart` | Free log screen + add-exercise / log-set dialogs. |
 | `weight_page.dart` | Weight screen + interactive `WeightChart` (custom painter, scrubbing). |
@@ -86,7 +87,7 @@ To release: commit code to `main`, then replace `Gymmy.apk` on `downloads`, upda
 
 ## 5. Data and storage (backward compatibility matters)
 
-**SharedPreferences keys:** `workouts` (free log, JSON map date→exercises), `weights` (date→kg), `goalWeight`, `restSeconds`, `dayNotes` (free-log date→{n: note, f: feel}), `weighReminderOn`, `weighReminderMinutes` (minutes after midnight, default 450), `activeProgram`, `lastBackup`, plus one log key per program: `getlean_logs`, `ascension_logs` (map `"week-day"`→`DayLog` JSON: `c` completed date, `s` sets `{"g.e": [[kg, reps, done], …]}`, `n` note, `f` feel 1–6).
+**SharedPreferences keys:** `workouts` (free log, JSON map date→exercises), `weights` (date→kg), `goalWeight`, `restSeconds`, `dayNotes` (free-log date→{n: note, f: feel}), `weighReminderOn`, `weighReminderMinutes` (minutes after midnight, default 450), `activeProgram`, `lastBackup`, plus per program a log key (`getlean_logs`, `ascension_logs`) and a swap-rules key (`getlean_logs_swaps`, `ascension_logs_swaps`: list of `{from, to, start, end?}` day indexes) (map `"week-day"`→`DayLog` JSON: `c` completed date, `s` sets `{"g.e": [[kg, reps, done], …]}`, `n` note, `f` feel 1–6, `w` per-workout swaps `{"g.e": name}`).
 **Photos:** `<app documents>/progress_photos/<yyyy-MM-dd_HHmmss>/<front|side|back>.jpg` (IndexedDB `gym_tracker_photos` on web). Check-in IDs are parsed with a regex: `intl`'s `DateFormat.parse` can't parse `HHmmss`. This caused a real bug, now fixed.
 **Backup:** `restoreBackup()` clears the known keys, then writes every pref from the backup. If you add a new pref key, add it to that list in `backup.dart`. The backup `app` id is `gym_tracker_backup`; keep it so old backups restore.
 
@@ -117,12 +118,12 @@ Dark graphite base with Olympic bumper-plate accents, each with a fixed meaning:
 
 ## 9. History (most recent first)
 
-2.1.1 slimmer solid shortcut buttons (yellow = weigh-in due, green = photos due, grey = done) + morning weigh-in tip under them until today's weight is logged · 2.1.0 compact Program home: always-visible shortcuts (today's weigh-in, photo check-in) replace the occasional check-in card; slimmer weekly summary · 2.0.1 weekly summary week strip · 2.0.0 new app ID `app.gymmy.tracker` (personal details removed; one-time reinstall) · 1.4.0 weight pre-fill + progression nudge, weekly summary, weigh-in and photo reminders · 1.3.1 branding (launch screen, logo by program name) and rest bar back on top · 1.3.0 notes + feel rating · 1.2.2 clear rest-started feedback · 1.2.1 icon D1 · 1.2.0 background "Rest over" notification · 1.1.2 clearer rest finish · 1.1.x Ascension + program switcher, icons · 1.0 Get Lean, weight graph, progress photos, timeline, backup, redesign. Earlier fixes: photos never listed (ID parsing), stale-download mix-ups (always verify the APK version).
+2.2.0 swap exercises (this workout or rest of program) · 2.1.1 slimmer solid shortcut buttons (yellow = weigh-in due, green = photos due, grey = done) + morning weigh-in tip under them until today's weight is logged · 2.1.0 compact Program home: always-visible shortcuts (today's weigh-in, photo check-in) replace the occasional check-in card; slimmer weekly summary · 2.0.1 weekly summary week strip · 2.0.0 new app ID `app.gymmy.tracker` (personal details removed; one-time reinstall) · 1.4.0 weight pre-fill + progression nudge, weekly summary, weigh-in and photo reminders · 1.3.1 branding (launch screen, logo by program name) and rest bar back on top · 1.3.0 notes + feel rating · 1.2.2 clear rest-started feedback · 1.2.1 icon D1 · 1.2.0 background "Rest over" notification · 1.1.2 clearer rest finish · 1.1.x Ascension + program switcher, icons · 1.0 Get Lean, weight graph, progress photos, timeline, backup, redesign. Earlier fixes: photos never listed (ID parsing), stale-download mix-ups (always verify the APK version).
 
 ## 10. Ideas the user may ask for next
 
 - Ascension phase 3–4 sets/reps once known.
-- Exporting weight/lift history (CSV); personal-best alerts; plate calculator; swap-exercise button; monthly backup reminder.
+- Exporting weight/lift history (CSV); personal-best alerts; plate calculator; monthly backup reminder.
 - First iPhone build via Codemagic or a Mac (see IOS_SETUP.md); web version (parked).
 - Sync between devices (currently none; backups are the way to move data).
 

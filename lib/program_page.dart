@@ -10,6 +10,7 @@ import 'feel_notes.dart';
 import 'notifications.dart';
 import 'program.dart';
 import 'rest_timer.dart';
+import 'swap_sheet.dart';
 import 'store.dart';
 import 'theme.dart';
 
@@ -1526,8 +1527,9 @@ class _ExerciseCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final tt = Theme.of(context).textTheme;
     final ex = day.groups[g].exercises[e];
+    final current = prog.exerciseAt(day, g, e); // the exercise actually being done (after swaps)
     final sets = prog.setsFor(day, g, e);
-    final prev = prog.previous(ex.name, day);
+    final prev = prog.previous(current.name, day);
     final exKey = '${day.key}.$g.$e';
     double? kgHint(int i) {
       if (prev == null) return null;
@@ -1535,7 +1537,7 @@ class _ExerciseCard extends StatelessWidget {
       return (i < ps.length ? ps[i] : ps.last).kg;
     }
 
-    final suggest = _progressionSuggestion(ex, prev?.sets);
+    final suggest = _progressionSuggestion(ex, prev?.sets, name: current.name);
     final showNudge =
         suggest != null &&
         sets.any((s) => s.kg == null) &&
@@ -1592,16 +1594,67 @@ class _ExerciseCard extends StatelessWidget {
             children: [
               Expanded(
                 child: Text(
-                  ex.name,
+                  current.name,
                   style: tt.titleMedium?.copyWith(fontSize: 17),
                 ),
               ),
               if (allDone)
-                const Icon(Icons.check_circle, color: C.green, size: 20),
-              const SizedBox(width: 6),
+                const Padding(
+                  padding: EdgeInsets.only(right: 2),
+                  child: Icon(Icons.check_circle, color: C.green, size: 20),
+                ),
+              TextButton.icon(
+                onPressed: () async {
+                  final choice = await showSwapSheet(
+                    context,
+                    current: current.name,
+                    usedBefore: prog.usedSwapNames,
+                  );
+                  if (choice == null) return;
+                  prog.swapExercise(day, g, e, choice.name, restOfProgram: choice.restOfProgram);
+                  HapticFeedback.selectionClick();
+                },
+                style: TextButton.styleFrom(
+                  visualDensity: VisualDensity.compact,
+                  foregroundColor: C.dust,
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                ),
+                icon: const Icon(Icons.swap_horiz, size: 18),
+                label: const Text('Swap'),
+              ),
             ],
           ),
-          if (ex.notes.isNotEmpty)
+          if (current.scope != null)
+            Container(
+              margin: const EdgeInsets.only(top: 2, bottom: 4, right: 6),
+              padding: const EdgeInsets.fromLTRB(10, 2, 2, 2),
+              decoration: BoxDecoration(
+                color: C.blue.withValues(alpha: 0.16),
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Row(
+                children: [
+                  const Icon(Icons.swap_horiz, size: 16, color: C.blue),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Text(
+                      'Swapped from ${current.original}, '
+                      '${current.scope == SwapScope.workout ? 'this workout only' : 'rest of program'}',
+                      style: tt.labelMedium?.copyWith(color: C.chalk),
+                    ),
+                  ),
+                  TextButton(
+                    onPressed: () {
+                      prog.undoSwap(day, g, e);
+                      HapticFeedback.selectionClick();
+                    },
+                    child: const Text('Undo', style: TextStyle(color: C.blue)),
+                  ),
+                ],
+              ),
+            ),
+          // The program's notes describe the original exercise, so hide them once swapped.
+          if (ex.notes.isNotEmpty && current.scope == null)
             Padding(
               padding: const EdgeInsets.only(top: 2, right: 6),
               child: Text(ex.notes, style: tt.bodySmall),
@@ -1732,7 +1785,7 @@ class _ExerciseCard extends StatelessWidget {
 }
 
 /// If every set last time reached the top of the rep target, suggest a small jump in weight.
-double? _progressionSuggestion(ProgExercise ex, List<SetLog>? prev) {
+double? _progressionSuggestion(ProgExercise ex, List<SetLog>? prev, {String? name}) {
   if (prev == null || prev.isEmpty || prev.length < ex.setCount) return null;
   double best = 0;
   for (var j = 0; j < prev.length; j++) {
@@ -1752,7 +1805,7 @@ double? _progressionSuggestion(ProgExercise ex, List<SetLog>? prev) {
     if (done == null || done < top) return null;
     if (s.kg! > best) best = s.kg!;
   }
-  final n = ex.name.toLowerCase();
+  final n = (name ?? ex.name).toLowerCase();
   final step = (n.contains('dumbbell') || n.contains('kettlebell')) ? 2.0 : 2.5;
   return best + step;
 }

@@ -185,12 +185,16 @@ class DayLog {
   final Map<String, List<SetLog>> sets; // "group.exercise" -> sets
   String note;
   int? feel; // 1 (weak) .. 6 (strong)
-  DayLog({this.completed, Map<String, List<SetLog>>? sets, this.note = '', this.feel}) : sets = sets ?? {};
+  final Map<String, String> swaps; // "group.exercise" -> exercise done instead (this workout only)
+  DayLog({this.completed, Map<String, List<SetLog>>? sets, this.note = '', this.feel, Map<String, String>? swaps})
+      : sets = sets ?? {},
+        swaps = swaps ?? {};
   Map<String, dynamic> toJson() => {
         'c': completed,
         's': sets.map((k, v) => MapEntry(k, v.map((s) => s.toJson()).toList())),
         if (note.isNotEmpty) 'n': note,
         if (feel != null) 'f': feel,
+        if (swaps.isNotEmpty) 'w': swaps,
       };
   factory DayLog.fromJson(Map<String, dynamic> j) => DayLog(
         completed: j['c'] as String?,
@@ -198,8 +202,25 @@ class DayLog {
             MapEntry(k, (v as List).map((s) => SetLog.fromJson(s as List)).toList())),
         note: j['n'] as String? ?? '',
         feel: j['f'] as int?,
+        swaps: (j['w'] as Map<String, dynamic>?)?.map((k, v) => MapEntry(k, v as String)),
       );
 }
+
+/// "Rest of program" swap: [from] is replaced by [to] for days with index >= [start]
+/// (and < [end] when set, i.e. after it was undone from a later day).
+class SwapRule {
+  final String from, to;
+  final int start;
+  int? end;
+  SwapRule(this.from, this.to, this.start, [this.end]);
+  bool covers(int i) => i >= start && (end == null || i < end!);
+  Map<String, dynamic> toJson() => {'from': from, 'to': to, 'start': start, if (end != null) 'end': end};
+  factory SwapRule.fromJson(Map<String, dynamic> j) =>
+      SwapRule(j['from'] as String, j['to'] as String, j['start'] as int, j['end'] as int?);
+}
+
+/// Where an exercise's current name comes from.
+enum SwapScope { workout, program }
 
 class ProgramStore extends ChangeNotifier {
   final ProgramMeta meta;
@@ -207,6 +228,8 @@ class ProgramStore extends ChangeNotifier {
   late List<List<ProgDay>> weeks;
   late SharedPreferences _p;
   Map<String, DayLog> logs = {};
+  List<SwapRule> swapRules = [];
+  String get _rulesKey => '${meta.logsKey}_swaps';
 
   /// Bumped when sets are filled programmatically so set rows rebuild their text fields.
   final Map<String, int> fillGen = {};
@@ -227,7 +250,81 @@ class ProgramStore extends ChangeNotifier {
       logs = (jsonDecode(s) as Map<String, dynamic>)
           .map((k, v) => MapEntry(k, DayLog.fromJson(v as Map<String, dynamic>)));
     }
+    swapRules = [];
+    final r = _p.getString(_rulesKey);
+    if (r != null) {
+      swapRules = (jsonDecode(r) as List).map((e) => SwapRule.fromJson(e as Map<String, dynamic>)).toList();
+    }
   }
+
+  // ---------- Exercise swaps ----------
+  Map<String, int>? _indexCache;
+  int dayIndex(ProgDay d) =>
+      (_indexCache ??= {for (final (i, x) in allDays.indexed) x.key: i})[d.key] ?? 0;
+
+  /// The exercise actually being done at this slot, plus where a swap came from (if any).
+  ({String name, SwapScope? scope, String original}) exerciseAt(ProgDay d, int g, int e) {
+    final original = d.groups[g].exercises[e].name;
+    final perDay = logs[d.key]?.swaps['$g.$e'];
+    if (perDay != null) return (name: perDay, scope: SwapScope.workout, original: original);
+    final i = dayIndex(d);
+    for (final r in swapRules.reversed) {
+      if (r.covers(i) && r.from.toLowerCase() == original.toLowerCase()) {
+        return (name: r.to, scope: SwapScope.program, original: original);
+      }
+    }
+    return (name: original, scope: null, original: original);
+  }
+
+  String nameAt(ProgDay d, int g, int e) => exerciseAt(d, g, e).name;
+
+  void _saveRules() => _p.setString(_rulesKey, jsonEncode(swapRules.map((r) => r.toJson()).toList()));
+
+  /// Swap the exercise at this slot, for this workout only or from here to the end of the program.
+  void swapExercise(ProgDay d, int g, int e, String to, {required bool restOfProgram}) {
+    final original = d.groups[g].exercises[e].name;
+    if (restOfProgram) {
+      logs[d.key]?.swaps.remove('$g.$e');
+      final i = dayIndex(d);
+      // A new rule from here supersedes older rules for the same exercise from this point on.
+      for (final r in swapRules) {
+        if (r.from.toLowerCase() == original.toLowerCase() && r.covers(i)) r.end = i;
+      }
+      swapRules.removeWhere((r) => r.end != null && r.end! <= r.start);
+      if (to.toLowerCase() != original.toLowerCase()) swapRules.add(SwapRule(original, to, i));
+      _saveRules();
+    } else {
+      if (to.toLowerCase() == original.toLowerCase()) {
+        logs[d.key]?.swaps.remove('$g.$e');
+      } else {
+        logFor(d).swaps['$g.$e'] = to;
+      }
+    }
+    save();
+  }
+
+  /// Undo the swap shown at this slot. A rest-of-program swap is undone from this day onward;
+  /// earlier workouts keep the exercise you actually did.
+  void undoSwap(ProgDay d, int g, int e) {
+    final info = exerciseAt(d, g, e);
+    if (info.scope == SwapScope.workout) {
+      logs[d.key]?.swaps.remove('$g.$e');
+    } else if (info.scope == SwapScope.program) {
+      final i = dayIndex(d);
+      for (final r in swapRules) {
+        if (r.from.toLowerCase() == info.original.toLowerCase() && r.covers(i)) r.end = i;
+      }
+      swapRules.removeWhere((r) => r.end != null && r.end! <= r.start);
+      _saveRules();
+    }
+    save();
+  }
+
+  /// Exercise names used as swaps before (for "Used before" hints).
+  Set<String> get usedSwapNames => {
+        for (final l in logs.values) ...l.swaps.values.map((v) => v.toLowerCase()),
+        for (final r in swapRules) r.to.toLowerCase(),
+      };
 
   /// Re-read logged progress after a backup restore.
   Future<void> reload() async {
@@ -266,6 +363,7 @@ class ProgramStore extends ChangeNotifier {
         v.completed == null &&
         v.note.isEmpty &&
         v.feel == null &&
+        v.swaps.isEmpty &&
         v.sets.values.every((l) => l.every((s) => !s.done && s.kg == null && s.reps.isEmpty)));
     _p.setString(meta.logsKey, jsonEncode(logs.map((k, v) => MapEntry(k, v.toJson()))));
     notifyListeners();
@@ -296,7 +394,7 @@ class ProgramStore extends ChangeNotifier {
       if (log == null) continue;
       for (var g = 0; g < d.groups.length; g++) {
         for (var e = 0; e < d.groups[g].exercises.length; e++) {
-          if (d.groups[g].exercises[e].name.toLowerCase() != name.toLowerCase()) continue;
+          if (nameAt(d, g, e).toLowerCase() != name.toLowerCase()) continue;
           final s = log.sets['$g.$e']?.where((x) => x.kg != null || x.reps.isNotEmpty).toList();
           if (s != null && s.isNotEmpty) return (day: d, sets: s);
         }
@@ -317,7 +415,7 @@ class ProgramStore extends ChangeNotifier {
             if (log == null) continue;
             for (var g = 0; g < d.groups.length; g++) {
               for (var e = 0; e < d.groups[g].exercises.length; e++) {
-                if (!lower.contains(d.groups[g].exercises[e].name.toLowerCase())) continue;
+                if (!lower.contains(nameAt(d, g, e).toLowerCase())) continue;
                 for (final s in log.sets['$g.$e'] ?? <SetLog>[]) {
                   if (s.kg != null && (best == null || s.kg! > best)) best = s.kg;
                 }
@@ -331,6 +429,8 @@ class ProgramStore extends ChangeNotifier {
 
   void reset() {
     logs.clear();
+    swapRules.clear();
+    _saveRules();
     save();
   }
 }
