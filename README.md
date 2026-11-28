@@ -22,6 +22,6 @@ Flutter 3.50 (Material comes from the `material_ui` package).
 
 - Android: `flutter build apk --release`
 - Web: `flutter build web --release --no-web-resources-cdn` (host over https; see notes in the web build)
-- iOS: open `ios/Runner.xcworkspace` in Xcode on a Mac, set your signing team, `flutter run --release`.
+- iOS: see [`IOS_SETUP.md`](IOS_SETUP.md) (Mac + Xcode, or Codemagic → TestFlight without a Mac).
 
 The release APK is signed with the debug key — fine for personal installs; create an upload key before publishing.

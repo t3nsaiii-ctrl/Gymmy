@@ -59,7 +59,7 @@ To release: commit code to `main`, then replace `Gymmy.apk` on `downloads`, upda
 **Launch screen:** `dart run flutter_native_splash:create` (config in `pubspec.yaml`).
 
 **Web:** builds and works (`flutter build web --release --no-web-resources-cdn`, then set `<base href="./">` in `build/web/index.html`). It must be hosted over https (e.g. Netlify Drop) for the camera to work. **Parked** by the user for now.
-**iOS:** project config is in place (camera usage strings, icons) but has never been built: it needs a Mac + Xcode. **Parked.**
+**iOS:** ready to build but **never built yet** (needs a Mac, or Codemagic in the cloud). See **[`IOS_SETUP.md`](IOS_SETUP.md)**. Done: bundle ID `app.gymmy.tracker`, icons/launch screen, camera strings, iOS 15 minimum, notification delegate in `AppDelegate.swift`, `ITSAppUsesNonExemptEncryption=false`, iPad-safe share sheet, Swift Package Manager plugins (no CocoaPods). `codemagic.yaml` has `ios-check` (free unsigned compile) and `ios-testflight` (signed upload; needs an Apple Developer account, an App Store Connect app record and an API key named `Gymmy ASC key` in Codemagic). The first build will probably need small fixes.
 
 ## 4. Code map (`lib/`)
 
@@ -123,7 +123,7 @@ Dark graphite base with Olympic bumper-plate accents, each with a fixed meaning:
 
 - Ascension phase 3–4 sets/reps once known.
 - Exporting weight/lift history (CSV); personal-best alerts; plate calculator; swap-exercise button; monthly backup reminder.
-- Web/iPhone versions (parked; see section 3).
+- First iPhone build via Codemagic or a Mac (see IOS_SETUP.md); web version (parked).
 - Sync between devices (currently none; backups are the way to move data).
 
 ## 11. Repo layout and branches

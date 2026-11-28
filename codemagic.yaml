@@ -1,0 +1,58 @@
+# Codemagic CI: build Gymmy for iPhone without owning a Mac.
+# Setup steps are in IOS_SETUP.md.
+#
+# 1) ios-check:      free, no Apple account needed. Proves the iOS app compiles.
+# 2) ios-testflight: signed build uploaded to TestFlight. Needs an Apple Developer
+#                    Program membership, an app record for app.gymmy.tracker in
+#                    App Store Connect, and an App Store Connect API key added to
+#                    Codemagic (Team settings > Integrations > Developer Portal).
+
+workflows:
+  ios-check:
+    name: iOS compile check (unsigned)
+    max_build_duration: 60
+    instance_type: mac_mini_m2
+    environment:
+      flutter: 3.50.1
+      xcode: latest
+    scripts:
+      - name: Get Flutter packages
+        script: flutter pub get
+      - name: Build iOS without code signing
+        script: flutter build ios --release --no-codesign
+    artifacts:
+      - build/ios/iphoneos/*.app
+      - /tmp/xcodebuild_logs/*.log
+
+  ios-testflight:
+    name: iOS TestFlight
+    max_build_duration: 60
+    instance_type: mac_mini_m2
+    integrations:
+      # Must match the name you give the App Store Connect API key in Codemagic.
+      app_store_connect: Gymmy ASC key
+    environment:
+      flutter: 3.50.1
+      xcode: latest
+      ios_signing:
+        distribution_type: app_store
+        bundle_identifier: app.gymmy.tracker
+    scripts:
+      - name: Get Flutter packages
+        script: flutter pub get
+      - name: Set up code signing on the Xcode project
+        script: xcode-project use-profiles
+      - name: Build signed IPA
+        script: |
+          # Marketing version comes from pubspec.yaml (e.g. 2.1.1); the iOS build
+          # number uses Codemagic's own counter so every upload is unique.
+          flutter build ipa --release \
+            --build-number=$BUILD_NUMBER \
+            --export-options-plist=/Users/builder/export_options.plist
+    artifacts:
+      - build/ios/ipa/*.ipa
+      - /tmp/xcodebuild_logs/*.log
+    publishing:
+      app_store_connect:
+        auth: integration
+        submit_to_testflight: true

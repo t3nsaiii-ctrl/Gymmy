@@ -122,7 +122,10 @@ class _BackupSheetState extends State<_BackupSheet> {
     try {
       final bytes = await buildBackup(widget.store);
       final name = 'gymmy-backup-${DateFormat('yyyy-MM-dd').format(DateTime.now())}.zip';
+      if (!mounted) return;
+      final box = context.findRenderObject() as RenderBox?;
       final res = await SharePlus.instance.share(ShareParams(
+        sharePositionOrigin: box == null ? null : box.localToGlobal(Offset.zero) & box.size,
         files: [XFile.fromData(bytes, mimeType: 'application/zip', name: name)],
         fileNameOverrides: [name],
         title: 'Gymmy backup',
