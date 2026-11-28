@@ -45,6 +45,7 @@ class AppStore extends ChangeNotifier {
   Map<String, double> weights = {};
   int restSeconds = 90;
   double? goalWeight;
+  Map<String, Map<String, dynamic>> dayNotes = {}; // free-log day -> {n: note, f: feel}
 
   Future<void> load() async {
     _p = await SharedPreferences.getInstance();
@@ -79,6 +80,12 @@ class AppStore extends ChangeNotifier {
   void _readPrefs() {
     workouts = {};
     weights = {};
+    dayNotes = {};
+    final dn = _p.getString('dayNotes');
+    if (dn != null) {
+      dayNotes = (jsonDecode(dn) as Map<String, dynamic>)
+          .map((k, v) => MapEntry(k, Map<String, dynamic>.from(v as Map)));
+    }
     final w = _p.getString('workouts');
     if (w != null) {
       final m = jsonDecode(w) as Map<String, dynamic>;
@@ -184,6 +191,25 @@ class AppStore extends ChangeNotifier {
   void removeWeight(String day) {
     weights.remove(day);
     _p.setString('weights', jsonEncode(weights));
+    notifyListeners();
+  }
+
+  String noteFor(String day) => dayNotes[day]?['n'] as String? ?? '';
+  int? feelFor(String day) => dayNotes[day]?['f'] as int?;
+
+  void _saveDayNotes() {
+    dayNotes.removeWhere((k, v) => (v['n'] as String? ?? '').isEmpty && v['f'] == null);
+    _p.setString('dayNotes', jsonEncode(dayNotes));
+  }
+
+  void setDayNote(String day, String note) {
+    dayNotes.putIfAbsent(day, () => {})['n'] = note;
+    _saveDayNotes();
+  }
+
+  void setDayFeel(String day, int? feel) {
+    dayNotes.putIfAbsent(day, () => {})['f'] = feel;
+    _saveDayNotes();
     notifyListeners();
   }
 

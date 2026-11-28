@@ -6,6 +6,7 @@ import 'package:intl/intl.dart' hide TextDirection;
 import 'package:material_ui/material_ui.dart';
 
 import 'backup.dart';
+import 'feel_notes.dart';
 import 'program.dart';
 import 'rest_timer.dart';
 import 'store.dart';
@@ -466,6 +467,7 @@ class _ScheduleGrid extends StatelessWidget {
                     day: d,
                     done: prog.isDone(d),
                     isNext: next?.key == d.key,
+                    feel: prog.logs[d.key]?.feel,
                     onTap: () => onOpen(d),
                   ),
                 ),
@@ -483,8 +485,10 @@ class _ScheduleGrid extends StatelessWidget {
 class _DayCell extends StatelessWidget {
   final ProgDay day;
   final bool done, isNext;
+  final int? feel;
   final VoidCallback onTap;
-  const _DayCell({required this.day, required this.done, required this.isNext, required this.onTap});
+  const _DayCell(
+      {required this.day, required this.done, required this.isNext, this.feel, required this.onTap});
   @override
   Widget build(BuildContext context) {
     final fg = done ? Colors.white : (isNext ? C.chalk : C.dust);
@@ -516,7 +520,10 @@ class _DayCell extends StatelessWidget {
                         style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600, color: fg)),
                   ),
                 ),
-                if (done) ...[
+                if (done && feelEmoji(feel) != null) ...[
+                  const SizedBox(height: 1),
+                  Text(feelEmoji(feel)!, style: const TextStyle(fontSize: 13)),
+                ] else if (done) ...[
                   const SizedBox(height: 2),
                   const Icon(Icons.check, size: 14, color: Colors.white),
                 ] else if (isNext) ...[
@@ -620,6 +627,14 @@ class ProgramDayPage extends StatelessWidget {
                             timer: timer,
                             color: C.group(day.groups[g].name)),
                     ],
+                    const SizedBox(height: 24),
+                    FeelAndNotes(
+                      key: ValueKey('notes-${day.key}'),
+                      feel: prog.logs[day.key]?.feel,
+                      note: prog.logs[day.key]?.note ?? '',
+                      onFeel: (f) => prog.setFeel(day, f),
+                      onNote: (n) => prog.setNote(day, n),
+                    ),
                     const SizedBox(height: 20),
                     done
                         ? OutlinedButton.icon(

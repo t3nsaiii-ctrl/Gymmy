@@ -1,6 +1,7 @@
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'feel_notes.dart';
 import 'rest_timer.dart';
 import 'store.dart';
 import 'theme.dart';
@@ -108,6 +109,16 @@ class _WorkoutPageState extends State<WorkoutPage> {
                   ]),
                 ),
               for (var i = 0; i < list.length; i++) _exerciseCard(list[i], i),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                child: FeelAndNotes(
+                  key: ValueKey('free-notes-$_key'),
+                  feel: store.feelFor(_key),
+                  note: store.noteFor(_key),
+                  onFeel: (f) => store.setDayFeel(_key, f),
+                  onNote: (n) => store.setDayNote(_key, n),
+                ),
+              ),
             ],
           ),
         );

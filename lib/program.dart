@@ -183,15 +183,21 @@ class SetLog {
 class DayLog {
   String? completed; // yyyy-MM-dd
   final Map<String, List<SetLog>> sets; // "group.exercise" -> sets
-  DayLog({this.completed, Map<String, List<SetLog>>? sets}) : sets = sets ?? {};
+  String note;
+  int? feel; // 1 (weak) .. 6 (strong)
+  DayLog({this.completed, Map<String, List<SetLog>>? sets, this.note = '', this.feel}) : sets = sets ?? {};
   Map<String, dynamic> toJson() => {
         'c': completed,
         's': sets.map((k, v) => MapEntry(k, v.map((s) => s.toJson()).toList())),
+        if (note.isNotEmpty) 'n': note,
+        if (feel != null) 'f': feel,
       };
   factory DayLog.fromJson(Map<String, dynamic> j) => DayLog(
         completed: j['c'] as String?,
         sets: (j['s'] as Map<String, dynamic>).map((k, v) =>
             MapEntry(k, (v as List).map((s) => SetLog.fromJson(s as List)).toList())),
+        note: j['n'] as String? ?? '',
+        feel: j['f'] as int?,
       );
 }
 
@@ -255,9 +261,21 @@ class ProgramStore extends ChangeNotifier {
   void save() {
     logs.removeWhere((k, v) =>
         v.completed == null &&
+        v.note.isEmpty &&
+        v.feel == null &&
         v.sets.values.every((l) => l.every((s) => !s.done && s.kg == null && s.reps.isEmpty)));
     _p.setString(meta.logsKey, jsonEncode(logs.map((k, v) => MapEntry(k, v.toJson()))));
     notifyListeners();
+  }
+
+  void setNote(ProgDay d, String note) {
+    logFor(d).note = note;
+    save();
+  }
+
+  void setFeel(ProgDay d, int? feel) {
+    logFor(d).feel = feel;
+    save();
   }
 
   void setCompleted(ProgDay d, String? date) {
