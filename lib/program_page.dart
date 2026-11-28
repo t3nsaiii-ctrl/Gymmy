@@ -235,32 +235,6 @@ class _WeekSummary extends StatelessWidget {
     return day.subtract(Duration(days: day.weekday - 1));
   }
 
-  /// Dates (yyyy-MM-dd) with a finished program workout or a free-log entry, plus feels by date.
-  (Set<String>, List<int>) _activity(DateTime from, DateTime to) {
-    final days = <String>{};
-    final feels = <int>[];
-    bool inRange(String k) {
-      final d = parseDay(k);
-      return !d.isBefore(from) && d.isBefore(to);
-    }
-
-    for (final p in progs.all) {
-      for (final l in p.logs.values) {
-        if (l.completed != null && inRange(l.completed!)) {
-          days.add(l.completed!);
-          if (l.feel != null) feels.add(l.feel!);
-        }
-      }
-    }
-    store.workouts.forEach((k, v) {
-      if (v.isNotEmpty && inRange(k)) days.add(k);
-    });
-    store.dayNotes.forEach((k, v) {
-      if (inRange(k) && v['f'] is int) feels.add(v['f'] as int);
-    });
-    return (days, feels);
-  }
-
   int _workoutsIn(DateTime from, DateTime to) {
     var n = 0;
     for (final p in progs.all) {
@@ -285,15 +259,46 @@ class _WeekSummary extends StatelessWidget {
     return v.isEmpty ? null : v.reduce((a, b) => a + b) / v.length;
   }
 
+  /// For each day of the week starting [start]: did you train, and how did it feel (rounded avg).
+  List<({bool trained, int? feel})> _days(DateTime start) {
+    final trained = <String>{};
+    final feels = <String, List<int>>{};
+    for (final p in progs.all) {
+      for (final l in p.logs.values) {
+        if (l.completed == null) continue;
+        trained.add(l.completed!);
+        if (l.feel != null) feels.putIfAbsent(l.completed!, () => []).add(l.feel!);
+      }
+    }
+    store.workouts.forEach((k, v) {
+      if (v.isNotEmpty) trained.add(k);
+    });
+    store.dayNotes.forEach((k, v) {
+      if (v['f'] is int) feels.putIfAbsent(k, () => []).add(v['f'] as int);
+    });
+    return [
+      for (var i = 0; i < 7; i++)
+        () {
+          final k = dayKey(start.add(Duration(days: i)));
+          final f = feels[k];
+          return (
+            trained: trained.contains(k) || f != null,
+            feel: f == null ? null : (f.reduce((a, b) => a + b) / f.length).round(),
+          );
+        }()
+    ];
+  }
+
   @override
   Widget build(BuildContext context) {
     final tt = Theme.of(context).textTheme;
-    final start = _monday(DateTime.now());
+    final now = DateTime.now();
+    final start = _monday(now);
     final end = start.add(const Duration(days: 7));
     final prevStart = start.subtract(const Duration(days: 7));
-    final (_, feels) = _activity(start, end);
+    final todayIdx = now.weekday - 1;
+    final week = _days(start);
     final workouts = _workoutsIn(start, end);
-    final avgFeel = feels.isEmpty ? null : feels.reduce((a, b) => a + b) / feels.length;
     final w = _avgWeight(start, end), wPrev = _avgWeight(prevStart, start);
     final change = w != null && wPrev != null ? w - wPrev : null;
 
@@ -306,27 +311,22 @@ class _WeekSummary extends StatelessWidget {
       ws = ws.subtract(const Duration(days: 7));
     }
 
-    Widget stat(String value, String label, {Color color = C.chalk, String? emoji}) => Expanded(
+    Widget stat(String value, String label, {Color color = C.chalk}) => Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-                if (emoji != null)
-                  Padding(
-                    padding: const EdgeInsets.only(right: 4, bottom: 2),
-                    child: Text(emoji, style: const TextStyle(fontSize: 18)),
-                  ),
-                Flexible(child: Text(value, style: numeral(26, color: color), maxLines: 1)),
-              ]),
+              Text(value, style: numeral(26, color: color), maxLines: 1),
               const SizedBox(height: 2),
               Text(label, style: tt.labelSmall),
             ],
           ),
         );
 
+    const letters = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
+    const names = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
     final fmt = DateFormat('d MMM');
     return Container(
-      padding: const EdgeInsets.fromLTRB(16, 12, 12, 14),
+      padding: const EdgeInsets.fromLTRB(16, 12, 14, 14),
       decoration: BoxDecoration(color: C.mat, borderRadius: BorderRadius.circular(16)),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -337,18 +337,56 @@ class _WeekSummary extends StatelessWidget {
             Text('${fmt.format(start)} – ${fmt.format(end.subtract(const Duration(days: 1)))}',
                 style: tt.labelSmall),
           ]),
-          const SizedBox(height: 10),
+          const SizedBox(height: 12),
+          // Mon–Sun: training days show how they felt (or a tick), today has a red ring.
+          Row(
+            children: [
+              for (var i = 0; i < 7; i++)
+                Expanded(
+                  child: Semantics(
+                    label: '${names[i]}${week[i].trained ? ', trained' : ''}'
+                        '${week[i].feel != null ? ', felt ${feelScale[week[i].feel! - 1].$2}' : ''}'
+                        '${i == todayIdx ? ', today' : ''}',
+                    child: Column(children: [
+                      Container(
+                        width: 40,
+                        height: 40,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: week[i].trained ? C.steel : Colors.transparent,
+                          border: Border.all(
+                            color: i == todayIdx ? C.red : (week[i].trained ? C.green : C.rim),
+                            width: i == todayIdx ? 2.5 : 1.5,
+                          ),
+                        ),
+                        alignment: Alignment.center,
+                        child: !week[i].trained
+                            ? null
+                            : week[i].feel != null
+                                ? Text(feelEmoji(week[i].feel)!, style: const TextStyle(fontSize: 20))
+                                : const Icon(Icons.check, color: C.green, size: 18),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(letters[i],
+                          style: tt.labelSmall?.copyWith(
+                              color: i == todayIdx ? C.chalk : C.dust,
+                              fontWeight: i == todayIdx ? FontWeight.w600 : null)),
+                    ]),
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 12),
           Row(children: [
             stat('$workouts', workouts == 1 ? 'Workout' : 'Workouts'),
-            stat(avgFeel == null ? '–' : avgFeel.toStringAsFixed(1), 'Avg feel',
-                emoji: avgFeel == null ? null : feelEmoji(avgFeel.round())),
             stat(
-              change == null ? '–' : '${change > 0 ? '+' : change < 0 ? '−' : ''}${change.abs().toStringAsFixed(1)}',
+              change == null
+                  ? '–'
+                  : '${change > 0 ? '+' : change < 0 ? '−' : ''}${change.abs().toStringAsFixed(1)}',
               change == null ? 'Weight vs last wk' : 'kg vs last wk',
               color: change == null ? C.chalk : (change < 0 ? C.green : change > 0 ? C.yellow : C.chalk),
             ),
-            stat(streak == 0 ? '–' : '$streak', streak == 1 ? 'Week streak' : 'Week streak',
-                color: streak > 0 ? C.red : C.chalk),
+            stat(streak == 0 ? '–' : '$streak', 'Week streak', color: streak > 0 ? C.red : C.chalk),
           ]),
         ],
       ),

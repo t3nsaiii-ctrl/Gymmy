@@ -16,7 +16,7 @@ A personal, cross-platform **Flutter** gym tracker built for one user on an Andr
 | **Weight** | Daily morning weigh-in, interactive graph (daily dots + 7-day trend + goal line, 1M/3M/All), history. |
 | **Photos** | Front/side/back progress check-ins with an upper-body guide overlay and "ghost" of the last photo; per-pose timeline (swipe/slider/flipbook); side-by-side compare. |
 
-Also: rest timer (bar pinned under the workout header; phone notification if the app is in the background), workout notes + "How did it feel?" 1–6 emoji rating, backup/restore to a single `.zip`, **last session's weights pre-filled** (grey hints, filled on tick) with a "+2.5 kg" progression nudge when every set hit the top of its rep range, a **"This week" summary** card (workouts, avg feel, weight vs last week, week streak), a **morning weigh-in reminder** (bell on the Weight tab), and a **progress-photo reminder** the morning after finishing a wave/phase.
+Also: rest timer (bar pinned under the workout header; phone notification if the app is in the background), workout notes + "How did it feel?" 1–6 emoji rating, backup/restore to a single `.zip`, **last session's weights pre-filled** (grey hints, filled on tick) with a "+2.5 kg" progression nudge when every set hit the top of its rep range, a **"This week" summary** card (Mon–Sun strip with each day's feel emoji or a tick, today ringed red; workouts, weight vs last week, week streak), a **morning weigh-in reminder** (bell on the Weight tab), and a **progress-photo reminder** the morning after finishing a wave/phase.
 
 ## 2. Critical rules (breaking these hurts the user)
 
