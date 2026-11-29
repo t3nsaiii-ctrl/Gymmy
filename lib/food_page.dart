@@ -12,7 +12,11 @@ import 'store.dart';
 import 'theme.dart';
 
 String _n(double v) => v.round().toString();
-String _g(double v) => v >= 10 ? v.round().toString() : (v * 10).round() / 10 == v.roundToDouble() ? v.round().toString() : v.toStringAsFixed(1);
+String _g(double v) => v >= 10
+    ? v.round().toString()
+    : (v * 10).round() / 10 == v.roundToDouble()
+    ? v.round().toString()
+    : v.toStringAsFixed(1);
 double? _num(String s) => double.tryParse(s.trim().replaceAll(',', '.'));
 
 /// Food tab: today's calories and macros, meals, quick add and the week.
@@ -38,17 +42,22 @@ class _FoodPageState extends State<FoodPage> {
       for (final l in p.logs.values) {
         if (l.completed == key) return true;
         final st = l.started;
-        if (st != null && dayKey(DateTime.fromMillisecondsSinceEpoch(st)) == key) return true;
+        if (st != null &&
+            dayKey(DateTime.fromMillisecondsSinceEpoch(st)) == key)
+          return true;
       }
     }
     return false;
   }
 
-  double _targetFor(String key) => food.targets.kcal + (_training(key) ? food.targets.trainingExtra : 0);
+  double _targetFor(String key) =>
+      food.targets.kcal + (_training(key) ? food.targets.trainingExtra : 0);
 
   Future<void> _add(int meal) => Navigator.push(
     context,
-    MaterialPageRoute(builder: (_) => AddFoodPage(store: widget.store, day: _key, meal: meal)),
+    MaterialPageRoute(
+      builder: (_) => AddFoodPage(store: widget.store, day: _key, meal: meal),
+    ),
   );
 
   int get _defaultMeal {
@@ -64,13 +73,32 @@ class _FoodPageState extends State<FoodPage> {
     if (ref.startsWith('recipe:')) {
       final r = food.recipeById(ref.substring(7));
       if (r == null) return;
-      final res = await showAmountSheet(context, recipe: r, meal: _defaultMeal, initial: food.lastAmount(ref));
+      final res = await showAmountSheet(
+        context,
+        recipe: r,
+        meal: _defaultMeal,
+        initial: food.lastAmount(ref),
+      );
       if (res != null) food.logRecipe(_key, res.meal, r, res.amount);
     } else {
       final f = food.foodById(ref);
       if (f == null) return;
-      final res = await showAmountSheet(context, food: f, meal: _defaultMeal, initial: food.lastAmount(ref));
-      if (res != null) food.logFood(_key, res.meal, f, res.amount);
+      final res = await showAmountSheet(
+        context,
+        food: f,
+        meal: _defaultMeal,
+        initial: food.lastAmount(ref),
+      );
+      if (res != null) {
+        food.logFood(
+          _key,
+          res.meal,
+          f,
+          res.amount,
+          portion: res.portion,
+          portionAmount: res.portionAmount,
+        );
+      }
     }
   }
 
@@ -89,7 +117,9 @@ class _FoodPageState extends State<FoodPage> {
       }
       return;
     }
-    final recipe = e.servings && e.ref!.startsWith('recipe:') ? food.recipeById(e.ref!.substring(7)) : null;
+    final recipe = e.servings && e.ref!.startsWith('recipe:')
+        ? food.recipeById(e.ref!.substring(7))
+        : null;
     final f = e.servings ? null : food.foodById(e.ref!);
     final res = await showAmountSheet(
       context,
@@ -102,6 +132,8 @@ class _FoodPageState extends State<FoodPage> {
       unitHint: e.unit,
       meal: e.meal,
       initial: e.amount,
+      initialPortion: e.portion,
+      initialPortionAmount: e.portionAmount,
       editing: true,
     );
     if (res == null) return;
@@ -117,6 +149,8 @@ class _FoodPageState extends State<FoodPage> {
     e
       ..meal = res.meal
       ..amount = res.amount
+      ..portion = res.portion
+      ..portionAmount = res.portionAmount
       ..macros = per * res.amount;
     food.updateEntry();
   }
@@ -134,7 +168,8 @@ class _FoodPageState extends State<FoodPage> {
         final refs = food.frequentRefs();
         final title = _isToday(_day)
             ? 'Today'
-            : dayKey(_day) == dayKey(DateTime.now().subtract(const Duration(days: 1)))
+            : dayKey(_day) ==
+                  dayKey(DateTime.now().subtract(const Duration(days: 1)))
             ? 'Yesterday'
             : DateFormat('EEE d MMM').format(_day);
         return Scaffold(
@@ -144,14 +179,18 @@ class _FoodPageState extends State<FoodPage> {
               children: [
                 IconButton(
                   tooltip: 'Previous day',
-                  onPressed: () => setState(() => _day = _day.subtract(const Duration(days: 1))),
+                  onPressed: () => setState(
+                    () => _day = _day.subtract(const Duration(days: 1)),
+                  ),
                   icon: const Icon(Icons.chevron_left),
                 ),
                 Flexible(child: Text(title, overflow: TextOverflow.ellipsis)),
                 if (!_isToday(_day))
                   IconButton(
                     tooltip: 'Next day',
-                    onPressed: () => setState(() => _day = _day.add(const Duration(days: 1))),
+                    onPressed: () => setState(
+                      () => _day = _day.add(const Duration(days: 1)),
+                    ),
                     icon: const Icon(Icons.chevron_right),
                   ),
               ],
@@ -161,7 +200,9 @@ class _FoodPageState extends State<FoodPage> {
                 tooltip: 'Recipes',
                 onPressed: () => Navigator.push(
                   context,
-                  MaterialPageRoute(builder: (_) => RecipesPage(store: widget.store)),
+                  MaterialPageRoute(
+                    builder: (_) => RecipesPage(store: widget.store),
+                  ),
                 ),
                 icon: const Icon(Icons.menu_book_outlined),
               ),
@@ -190,13 +231,20 @@ class _FoodPageState extends State<FoodPage> {
                     child: ListTile(
                       leading: const Icon(Icons.flag_outlined, color: C.green),
                       title: const Text('Set your daily targets'),
-                      subtitle: const Text('Calories and protein to aim for each day'),
+                      subtitle: const Text(
+                        'Calories and protein to aim for each day',
+                      ),
                       trailing: const Icon(Icons.chevron_right),
                       onTap: () => showTargetsSheet(context, widget.store),
                     ),
                   ),
                 ),
-              _DayCard(total: total, target: target, targets: food.targets, training: training),
+              _DayCard(
+                total: total,
+                target: target,
+                targets: food.targets,
+                training: training,
+              ),
               const SizedBox(height: 10),
               SingleChildScrollView(
                 scrollDirection: Axis.horizontal,
@@ -204,17 +252,34 @@ class _FoodPageState extends State<FoodPage> {
                   children: [
                     ActionChip(
                       backgroundColor: C.red,
-                      avatar: const Icon(Icons.bolt, size: 16, color: Colors.white),
-                      label: const Text('Quick add', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600)),
+                      avatar: const Icon(
+                        Icons.bolt,
+                        size: 16,
+                        color: Colors.white,
+                      ),
+                      label: const Text(
+                        'Quick add',
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
                       onPressed: () async {
-                        final r = await showQuickAddSheet(context, meal: _defaultMeal);
-                        if (r != null) food.quickAdd(_key, r.meal, r.name, r.macros);
+                        final r = await showQuickAddSheet(
+                          context,
+                          meal: _defaultMeal,
+                        );
+                        if (r != null)
+                          food.quickAdd(_key, r.meal, r.name, r.macros);
                       },
                     ),
                     for (final ref in refs) ...[
                       const SizedBox(width: 6),
                       ActionChip(
-                        label: Text(_refName(ref), overflow: TextOverflow.ellipsis),
+                        label: Text(
+                          _chipName(ref, refs),
+                          overflow: TextOverflow.ellipsis,
+                        ),
                         onPressed: () => _logRef(ref),
                       ),
                     ],
@@ -223,7 +288,10 @@ class _FoodPageState extends State<FoodPage> {
               ),
               const SizedBox(height: 10),
               Container(
-                decoration: BoxDecoration(color: C.mat, borderRadius: BorderRadius.circular(16)),
+                decoration: BoxDecoration(
+                  color: C.mat,
+                  borderRadius: BorderRadius.circular(16),
+                ),
                 padding: const EdgeInsets.fromLTRB(14, 4, 6, 4),
                 child: Column(
                   children: [
@@ -257,10 +325,20 @@ class _FoodPageState extends State<FoodPage> {
   }
 
   String _refName(String ref) {
-    if (ref.startsWith('recipe:')) return food.recipeById(ref.substring(7))?.name ?? '';
-    final f = food.foodById(ref);
-    if (f == null) return '';
-    return f.name.length > 22 ? '${f.name.substring(0, 21)}…' : f.name;
+    if (ref.startsWith('recipe:'))
+      return food.recipeById(ref.substring(7))?.name ?? '';
+    return food.foodById(ref)?.name ?? '';
+  }
+
+  /// Short chip text: the food's short name, or its detail when two chips would read the same
+  /// (e.g. two lattes -> "Single shot & skim cow's milk").
+  String _chipName(String ref, List<String> refs) {
+    final me = splitFoodName(_refName(ref));
+    final clash = refs
+        .where((r) => r != ref && splitFoodName(_refName(r)).title == me.title)
+        .isNotEmpty;
+    final t = clash && me.detail.isNotEmpty ? me.detail : me.title;
+    return t.length > 24 ? '${t.substring(0, 23)}…' : t;
   }
 }
 
@@ -269,25 +347,46 @@ class _DayCard extends StatelessWidget {
   final double target;
   final FoodTargets targets;
   final bool training;
-  const _DayCard({required this.total, required this.target, required this.targets, required this.training});
+  const _DayCard({
+    required this.total,
+    required this.target,
+    required this.targets,
+    required this.training,
+  });
   @override
   Widget build(BuildContext context) {
     final tt = Theme.of(context).textTheme;
     final left = target - total.kcal;
     final over = left < 0;
-    Widget bar(String label, double v, double t, Color c, {bool main = false}) => Padding(
+    Widget bar(
+      String label,
+      double v,
+      double t,
+      Color c, {
+      bool main = false,
+    }) => Padding(
       padding: const EdgeInsets.only(bottom: 8),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              Expanded(child: Text(label, style: main ? tt.labelLarge : tt.labelMedium?.copyWith(color: C.dust))),
+              Expanded(
+                child: Text(
+                  label,
+                  style: main
+                      ? tt.labelLarge
+                      : tt.labelMedium?.copyWith(color: C.dust),
+                ),
+              ),
               Text.rich(
                 TextSpan(
                   children: [
                     TextSpan(text: _n(v), style: numeral(main ? 17 : 15)),
-                    TextSpan(text: ' / ${_n(t)} g', style: tt.labelMedium?.copyWith(color: C.dust)),
+                    TextSpan(
+                      text: ' / ${_n(t)} g',
+                      style: tt.labelMedium?.copyWith(color: C.dust),
+                    ),
                   ],
                 ),
               ),
@@ -307,7 +406,10 @@ class _DayCard extends StatelessWidget {
       ),
     );
     return Container(
-      decoration: BoxDecoration(color: C.mat, borderRadius: BorderRadius.circular(16)),
+      decoration: BoxDecoration(
+        color: C.mat,
+        borderRadius: BorderRadius.circular(16),
+      ),
       padding: const EdgeInsets.fromLTRB(14, 14, 14, 8),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -320,7 +422,9 @@ class _DayCard extends StatelessWidget {
               children: [
                 SizedBox.expand(
                   child: CircularProgressIndicator(
-                    value: target <= 0 ? 0 : (total.kcal / target).clamp(0.0, 1.0),
+                    value: target <= 0
+                        ? 0
+                        : (total.kcal / target).clamp(0.0, 1.0),
                     strokeWidth: 11,
                     strokeCap: StrokeCap.round,
                     color: over ? C.red : C.green,
@@ -331,7 +435,10 @@ class _DayCard extends StatelessWidget {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     FittedBox(child: Text(_n(left.abs()), style: numeral(30))),
-                    Text(over ? 'kcal over' : 'kcal left', style: tt.labelSmall),
+                    Text(
+                      over ? 'kcal over' : 'kcal left',
+                      style: tt.labelSmall,
+                    ),
                   ],
                 ),
               ],
@@ -349,7 +456,13 @@ class _DayCard extends StatelessWidget {
                     style: tt.labelMedium?.copyWith(color: C.dust),
                   ),
                 ),
-                bar('Protein', total.protein, targets.protein, C.red, main: true),
+                bar(
+                  'Protein',
+                  total.protein,
+                  targets.protein,
+                  C.red,
+                  main: true,
+                ),
                 bar('Carbs', total.carbs, targets.carbs, C.yellow),
                 bar('Fat', total.fat, targets.fat, C.blue),
               ],
@@ -366,7 +479,12 @@ class _MealSection extends StatelessWidget {
   final List<FoodEntry> entries;
   final VoidCallback onAdd;
   final ValueChanged<FoodEntry> onTap;
-  const _MealSection({required this.meal, required this.entries, required this.onAdd, required this.onTap});
+  const _MealSection({
+    required this.meal,
+    required this.entries,
+    required this.onAdd,
+    required this.onTap,
+  });
   @override
   Widget build(BuildContext context) {
     final tt = Theme.of(context).textTheme;
@@ -377,11 +495,16 @@ class _MealSection extends StatelessWidget {
         Row(
           children: [
             Expanded(child: Text(meals[meal], style: tt.titleSmall)),
-            if (entries.isNotEmpty) Text('${_n(kcal)} kcal', style: numeral(16, w: FontWeight.w600)),
+            if (entries.isNotEmpty)
+              Text('${_n(kcal)} kcal', style: numeral(16, w: FontWeight.w600)),
             IconButton(
               tooltip: 'Add to ${meals[meal]}',
               onPressed: onAdd,
-              icon: const Icon(Icons.add_circle_outline, color: C.dust, size: 22),
+              icon: const Icon(
+                Icons.add_circle_outline,
+                color: C.dust,
+                size: 22,
+              ),
             ),
           ],
         ),
@@ -397,15 +520,30 @@ class _MealSection extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(e.name, style: tt.bodyMedium, maxLines: 1, overflow: TextOverflow.ellipsis),
                         Text(
-                          '${e.amountLabel}, ${_g(e.macros.protein)} g protein',
+                          splitFoodName(e.name).title,
+                          style: tt.bodyMedium,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        Text(
+                          [
+                            e.amountLabel,
+                            if (splitFoodName(e.name).detail.isNotEmpty)
+                              splitFoodName(e.name).detail,
+                            '${_g(e.macros.protein)} g protein',
+                          ].join(' · '),
                           style: tt.labelSmall,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
                         ),
                       ],
                     ),
                   ),
-                  Text(_n(e.macros.kcal), style: tt.bodyMedium?.copyWith(color: C.dust)),
+                  Text(
+                    _n(e.macros.kcal),
+                    style: tt.bodyMedium?.copyWith(color: C.dust),
+                  ),
                 ],
               ),
             ),
@@ -420,7 +558,11 @@ class _WeekCard extends StatelessWidget {
   final AppStore store;
   final DateTime day;
   final double Function(String) targetFor;
-  const _WeekCard({required this.store, required this.day, required this.targetFor});
+  const _WeekCard({
+    required this.store,
+    required this.day,
+    required this.targetFor,
+  });
   @override
   Widget build(BuildContext context) {
     final tt = Theme.of(context).textTheme;
@@ -430,7 +572,8 @@ class _WeekCard extends StatelessWidget {
     final logged = kcals.where((k) => k > 0).toList();
     if (logged.isEmpty) return const SizedBox.shrink();
     final avg = logged.reduce((a, b) => a + b) / logged.length;
-    final avgTarget = days.map((d) => targetFor(dayKey(d))).reduce((a, b) => a + b) / 7;
+    final avgTarget =
+        days.map((d) => targetFor(dayKey(d))).reduce((a, b) => a + b) / 7;
     final top = math.max(kcals.reduce(math.max), avgTarget) * 1.1;
 
     // weight now vs a week earlier (latest weigh-in in each window)
@@ -450,13 +593,19 @@ class _WeekCard extends StatelessWidget {
 
     final end = DateTime(day.year, day.month, day.day);
     final now = latestIn(end.subtract(const Duration(days: 6)), end);
-    final before = latestIn(end.subtract(const Duration(days: 13)), end.subtract(const Duration(days: 7)));
+    final before = latestIn(
+      end.subtract(const Duration(days: 13)),
+      end.subtract(const Duration(days: 7)),
+    );
     final change = now != null && before != null ? now - before : null;
     final maint = food.maintenance(store.weights, today: end);
 
     return Container(
       margin: const EdgeInsets.only(top: 10),
-      decoration: BoxDecoration(color: C.mat, borderRadius: BorderRadius.circular(16)),
+      decoration: BoxDecoration(
+        color: C.mat,
+        borderRadius: BorderRadius.circular(16),
+      ),
       padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -481,7 +630,10 @@ class _WeekCard extends StatelessWidget {
                     left: 0,
                     right: 0,
                     top: 70 * (1 - avgTarget / top),
-                    child: Container(height: 1, color: C.dust.withValues(alpha: 0.5)),
+                    child: Container(
+                      height: 1,
+                      color: C.dust.withValues(alpha: 0.5),
+                    ),
                   ),
                   Row(
                     crossAxisAlignment: CrossAxisAlignment.end,
@@ -495,7 +647,8 @@ class _WeekCard extends StatelessWidget {
                               decoration: BoxDecoration(
                                 color: kcals[i] == 0
                                     ? C.steel
-                                    : kcals[i] > targetFor(dayKey(days[i])) * 1.05
+                                    : kcals[i] >
+                                          targetFor(dayKey(days[i])) * 1.05
                                     ? C.red.withValues(alpha: 0.8)
                                     : i == 6
                                     ? C.green
@@ -548,7 +701,13 @@ class AddFoodPage extends StatefulWidget {
   final String day;
   final int meal;
   final bool pickOnly;
-  const AddFoodPage({super.key, required this.store, required this.day, required this.meal, this.pickOnly = false});
+  const AddFoodPage({
+    super.key,
+    required this.store,
+    required this.day,
+    required this.meal,
+    this.pickOnly = false,
+  });
   @override
   State<AddFoodPage> createState() => _AddFoodPageState();
 }
@@ -582,7 +741,10 @@ class _AddFoodPageState extends State<AddFoodPage> {
       return;
     }
     // Search once you pause typing (Open Food Facts limits searches to ~10 a minute).
-    _debounce = Timer(const Duration(milliseconds: 1200), () => _searchOnline(q));
+    _debounce = Timer(
+      const Duration(milliseconds: 1200),
+      () => _searchOnline(q),
+    );
   }
 
   String? _lastQuery;
@@ -625,14 +787,26 @@ class _AddFoodPageState extends State<AddFoodPage> {
       food.remember(f);
       Navigator.pop(context, Ingredient(f, res.amount));
     } else {
-      food.logFood(widget.day, res.meal, f, res.amount);
+      food.logFood(
+        widget.day,
+        res.meal,
+        f,
+        res.amount,
+        portion: res.portion,
+        portionAmount: res.portionAmount,
+      );
       Navigator.pop(context);
-      _toast('Added ${f.name} to ${meals[res.meal]}');
+      _toast('Added ${splitFoodName(f.name).title} to ${meals[res.meal]}');
     }
   }
 
   Future<void> _pickRecipe(Recipe r) async {
-    final res = await showAmountSheet(context, recipe: r, meal: widget.meal, initial: food.lastAmount('recipe:${r.id}'));
+    final res = await showAmountSheet(
+      context,
+      recipe: r,
+      meal: widget.meal,
+      initial: food.lastAmount('recipe:${r.id}'),
+    );
     if (res == null || !mounted) return;
     food.logRecipe(widget.day, res.meal, r, res.amount);
     Navigator.pop(context);
@@ -641,11 +815,16 @@ class _AddFoodPageState extends State<AddFoodPage> {
 
   void _toast(String m) {
     final messenger = ScaffoldMessenger.maybeOf(context);
-    messenger?.showSnackBar(SnackBar(content: Text(m), duration: const Duration(seconds: 2)));
+    messenger?.showSnackBar(
+      SnackBar(content: Text(m), duration: const Duration(seconds: 2)),
+    );
   }
 
   Future<void> _scan() async {
-    final code = await Navigator.push<String>(context, MaterialPageRoute(builder: (_) => const ScanPage()));
+    final code = await Navigator.push<String>(
+      context,
+      MaterialPageRoute(builder: (_) => const ScanPage()),
+    );
     if (code == null || !mounted) return;
     // Already saved (works offline)?
     for (final f in food.saved) {
@@ -665,15 +844,23 @@ class _AddFoodPageState extends State<AddFoodPage> {
     final add = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: Text(err == null ? 'Not in the food database' : "Couldn't look it up"),
+        title: Text(
+          err == null ? 'Not in the food database' : "Couldn't look it up",
+        ),
         content: Text(
           err ??
               'Barcode $code has no nutrition info in Open Food Facts yet. '
                   'Add it from the label and Gymmy will remember it next time you scan.',
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
-          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Add from label')),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Add from label'),
+          ),
         ],
       ),
     );
@@ -681,7 +868,11 @@ class _AddFoodPageState extends State<AddFoodPage> {
   }
 
   Future<void> _create({String? barcode}) async {
-    final f = await showCustomFoodSheet(context, barcode: barcode, name: _q.text.trim());
+    final f = await showCustomFoodSheet(
+      context,
+      barcode: barcode,
+      name: _q.text.trim(),
+    );
     if (f == null || !mounted) return;
     food.remember(f);
     _pick(f);
@@ -691,13 +882,23 @@ class _AddFoodPageState extends State<AddFoodPage> {
   Widget build(BuildContext context) {
     final tt = Theme.of(context).textTheme;
     final q = _q.text.trim();
-    final words = q.toLowerCase().split(RegExp(r'\s+')).where((w) => w.isNotEmpty);
+    final words = q
+        .toLowerCase()
+        .split(RegExp(r'\s+'))
+        .where((w) => w.isNotEmpty);
     final recipes = widget.pickOnly
         ? <Recipe>[]
-        : food.recipes.where((r) => words.every(r.name.toLowerCase().contains)).toList();
-    final saved = q.isEmpty ? food.saved.take(20).toList() : savedMatches(food, q);
+        : food.recipes
+              .where((r) => words.every(r.name.toLowerCase().contains))
+              .toList();
+    final saved = q.isEmpty
+        ? food.saved.take(20).toList()
+        : savedMatches(food, q);
     final australian = afcdMatches(q, skip: saved.map((f) => f.id).toSet());
-    final localIds = {...saved.map((f) => f.id), ...australian.map((f) => f.id)};
+    final localIds = {
+      ...saved.map((f) => f.id),
+      ...australian.map((f) => f.id),
+    };
     final online = _online.where((f) => !localIds.contains(f.id)).toList();
 
     Widget section(String t) => Padding(
@@ -707,9 +908,15 @@ class _AddFoodPageState extends State<AddFoodPage> {
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(widget.pickOnly ? 'Add ingredient' : 'Add to ${meals[widget.meal]}'),
+        title: Text(
+          widget.pickOnly ? 'Add ingredient' : 'Add to ${meals[widget.meal]}',
+        ),
         actions: [
-          IconButton(tooltip: 'Scan a barcode', onPressed: _scan, icon: const Icon(Icons.qr_code_scanner)),
+          IconButton(
+            tooltip: 'Scan a barcode',
+            onPressed: _scan,
+            icon: const Icon(Icons.qr_code_scanner),
+          ),
         ],
       ),
       body: Column(
@@ -746,14 +953,21 @@ class _AddFoodPageState extends State<AddFoodPage> {
               scrollDirection: Axis.horizontal,
               padding: const EdgeInsets.symmetric(horizontal: 16),
               children: [
-                ActionChip(avatar: const Icon(Icons.qr_code_scanner, size: 16), label: const Text('Scan barcode'), onPressed: _scan),
+                ActionChip(
+                  avatar: const Icon(Icons.qr_code_scanner, size: 16),
+                  label: const Text('Scan barcode'),
+                  onPressed: _scan,
+                ),
                 const SizedBox(width: 6),
                 if (!widget.pickOnly) ...[
                   ActionChip(
                     avatar: const Icon(Icons.bolt, size: 16),
                     label: const Text('Quick add'),
                     onPressed: () async {
-                      final r = await showQuickAddSheet(context, meal: widget.meal);
+                      final r = await showQuickAddSheet(
+                        context,
+                        meal: widget.meal,
+                      );
                       if (r == null || !context.mounted) return;
                       food.quickAdd(widget.day, r.meal, r.name, r.macros);
                       Navigator.pop(context);
@@ -761,7 +975,11 @@ class _AddFoodPageState extends State<AddFoodPage> {
                   ),
                   const SizedBox(width: 6),
                 ],
-                ActionChip(avatar: const Icon(Icons.edit_note, size: 16), label: const Text('Create food'), onPressed: () => _create()),
+                ActionChip(
+                  avatar: const Icon(Icons.edit_note, size: 16),
+                  label: const Text('Create food'),
+                  onPressed: () => _create(),
+                ),
               ],
             ),
           ),
@@ -775,7 +993,8 @@ class _AddFoodPageState extends State<AddFoodPage> {
                   for (final r in recipes)
                     _FoodTile(
                       title: r.name,
-                      subtitle: '${_n(r.perServing.kcal)} kcal, ${_g(r.perServing.protein)} g protein per serving',
+                      meta: '1 serving · ${_g(r.perServing.protein)} g protein',
+                      kcal: _n(r.perServing.kcal),
                       icon: Icons.menu_book_outlined,
                       onTap: () => _pickRecipe(r),
                     ),
@@ -786,7 +1005,8 @@ class _AddFoodPageState extends State<AddFoodPage> {
                 ],
                 if (australian.isNotEmpty) ...[
                   section('Australian foods'),
-                  for (final f in australian.take(q.length < 3 ? 8 : 25)) _foodTile(f),
+                  for (final f in australian.take(q.length < 3 ? 8 : 25))
+                    _foodTile(f),
                 ],
                 if (q.length >= 3) ...[
                   section('Packaged products (Open Food Facts)'),
@@ -796,16 +1016,25 @@ class _AddFoodPageState extends State<AddFoodPage> {
                       child: Row(
                         children: [
                           Expanded(child: Text(_error!, style: tt.bodySmall)),
-                          TextButton(onPressed: () => _searchOnline(q, retry: true), child: const Text('Retry')),
+                          TextButton(
+                            onPressed: () => _searchOnline(q, retry: true),
+                            child: const Text('Retry'),
+                          ),
                         ],
                       ),
                     )
                   else if (_loading && online.isEmpty)
-                    Padding(padding: const EdgeInsets.all(8), child: Text('Searching…', style: tt.bodySmall))
+                    Padding(
+                      padding: const EdgeInsets.all(8),
+                      child: Text('Searching…', style: tt.bodySmall),
+                    )
                   else if (online.isEmpty)
                     Padding(
                       padding: const EdgeInsets.all(8),
-                      child: Text('No matches. Try fewer words, scan the barcode, or create the food.', style: tt.bodySmall),
+                      child: Text(
+                        'No matches. Try fewer words, scan the barcode, or create the food.',
+                        style: tt.bodySmall,
+                      ),
                     )
                   else
                     for (final f in online.take(30)) _foodTile(f),
@@ -814,7 +1043,9 @@ class _AddFoodPageState extends State<AddFoodPage> {
                   padding: const EdgeInsets.fromLTRB(4, 20, 4, 0),
                   child: Text(
                     'Australian foods: $afcdCredit. Packaged products: Open Food Facts.',
-                    style: tt.labelSmall?.copyWith(color: C.dust.withValues(alpha: 0.7)),
+                    style: tt.labelSmall?.copyWith(
+                      color: C.dust.withValues(alpha: 0.7),
+                    ),
                   ),
                 ),
               ],
@@ -825,42 +1056,125 @@ class _AddFoodPageState extends State<AddFoodPage> {
     );
   }
 
-  Widget _foodTile(Food f) => _FoodTile(
-    title: f.name,
-    subtitle: [
-      if (f.brand.isNotEmpty) f.brand,
-      '${_n(f.per100.kcal)} kcal, ${_g(f.per100.protein)} g protein per 100 ${f.unit}',
-    ].join(' · '),
-    onTap: () => _pick(f),
+  Widget _foodTile(Food f) => foodTile(f, () => _pick(f));
+}
+
+/// A food in a list: short name, detail, and calories for its usual portion (or per 100 g).
+Widget foodTile(Food f, VoidCallback onTap) {
+  final names = f.brand.isEmpty
+      ? splitFoodName(f.name)
+      : (title: f.name, detail: '');
+  final usual = f.usualAmount;
+  final portion = usual == null
+      ? null
+      : f.portions
+                .where((p) => p.$2 == usual)
+                .map((p) => portionName(p.$1))
+                .firstOrNull ??
+            'serving';
+  final m = usual == null ? f.per100 : f.forGrams(usual);
+  return _FoodTile(
+    title: names.title,
+    detail: names.detail,
+    tag: f.brand,
+    meta: usual == null
+        ? '${_g(f.per100.protein)} g protein · per 100 ${f.unit}'
+        : '1 $portion (${_g(usual)} ${f.unit}) · ${_g(m.protein)} g protein',
+    kcal: _n(m.kcal),
+    onTap: onTap,
   );
 }
 
 class _FoodTile extends StatelessWidget {
-  final String title, subtitle;
+  final String title;
+  final String detail; // grey second line
+  final String
+  meta; // small third line, e.g. "1 banana, medium (127 g) · 1.8 g protein"
+  final String? tag; // brand
+  final String kcal;
   final IconData? icon;
   final VoidCallback onTap;
-  const _FoodTile({required this.title, required this.subtitle, required this.onTap, this.icon});
+  const _FoodTile({
+    required this.title,
+    this.detail = '',
+    required this.meta,
+    required this.kcal,
+    required this.onTap,
+    this.tag,
+    this.icon,
+  });
   @override
   Widget build(BuildContext context) {
     final tt = Theme.of(context).textTheme;
     return InkWell(
       borderRadius: BorderRadius.circular(10),
       onTap: onTap,
-      child: Padding(
+      child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 9),
+        decoration: const BoxDecoration(
+          border: Border(bottom: BorderSide(color: C.steel, width: 0.5)),
+        ),
         child: Row(
           children: [
-            if (icon != null) ...[Icon(icon, size: 20, color: C.dust), const SizedBox(width: 10)],
+            if (icon != null) ...[
+              Icon(icon, size: 20, color: C.dust),
+              const SizedBox(width: 10),
+            ],
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(title, style: tt.bodyMedium, maxLines: 2, overflow: TextOverflow.ellipsis),
-                  Text(subtitle, style: tt.labelSmall, maxLines: 1, overflow: TextOverflow.ellipsis),
+                  Text.rich(
+                    TextSpan(
+                      children: [
+                        TextSpan(text: title, style: tt.titleSmall),
+                        if (tag != null && tag!.isNotEmpty)
+                          WidgetSpan(
+                            alignment: PlaceholderAlignment.middle,
+                            child: Container(
+                              margin: const EdgeInsets.only(left: 6),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 6,
+                                vertical: 1,
+                              ),
+                              decoration: BoxDecoration(
+                                color: C.steel,
+                                borderRadius: BorderRadius.circular(6),
+                              ),
+                              child: Text(tag!, style: tt.labelSmall),
+                            ),
+                          ),
+                      ],
+                    ),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  if (detail.isNotEmpty)
+                    Text(
+                      detail,
+                      style: tt.bodySmall?.copyWith(
+                        color: C.chalk.withValues(alpha: 0.75),
+                      ),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  Text(
+                    meta,
+                    style: tt.labelSmall,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
                 ],
               ),
             ),
-            const Icon(Icons.add, color: C.dust, size: 20),
+            const SizedBox(width: 10),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                Text(kcal, style: numeral(20, w: FontWeight.w600)),
+                Text('kcal', style: tt.labelSmall),
+              ],
+            ),
           ],
         ),
       ),
@@ -880,7 +1194,12 @@ class ScanPage extends StatefulWidget {
 
 class _ScanPageState extends State<ScanPage> {
   final _c = MobileScannerController(
-    formats: const [BarcodeFormat.ean13, BarcodeFormat.ean8, BarcodeFormat.upcA, BarcodeFormat.upcE],
+    formats: const [
+      BarcodeFormat.ean13,
+      BarcodeFormat.ean8,
+      BarcodeFormat.upcA,
+      BarcodeFormat.upcE,
+    ],
     detectionSpeed: DetectionSpeed.noDuplicates,
   );
   bool _done = false;
@@ -899,7 +1218,11 @@ class _ScanPageState extends State<ScanPage> {
         backgroundColor: Colors.black,
         title: const Text('Scan a barcode'),
         actions: [
-          IconButton(tooltip: 'Torch', onPressed: () => _c.toggleTorch(), icon: const Icon(Icons.flashlight_on_outlined)),
+          IconButton(
+            tooltip: 'Torch',
+            onPressed: () => _c.toggleTorch(),
+            icon: const Icon(Icons.flashlight_on_outlined),
+          ),
         ],
       ),
       body: Stack(
@@ -944,7 +1267,10 @@ class _ScanPageState extends State<ScanPage> {
           ),
           const Positioned(
             bottom: 48,
-            child: Text('Line the barcode up in the box', style: TextStyle(color: Colors.white)),
+            child: Text(
+              'Line the barcode up in the box',
+              style: TextStyle(color: Colors.white),
+            ),
           ),
         ],
       ),
@@ -956,7 +1282,13 @@ class _ScanPageState extends State<ScanPage> {
 // Sheets: amount, quick add, custom food, targets
 // ---------------------------------------------------------------------------
 
-typedef AmountResult = ({double amount, int meal, bool delete});
+typedef AmountResult = ({
+  double amount,
+  int meal,
+  bool delete,
+  String? portion,
+  double? portionAmount,
+});
 
 class _MealPicker extends StatelessWidget {
   final int meal;
@@ -970,7 +1302,10 @@ class _MealPicker extends StatelessWidget {
       style: const ButtonStyle(visualDensity: VisualDensity.compact),
       segments: [
         for (var i = 0; i < meals.length; i++)
-          ButtonSegment(value: i, label: FittedBox(child: Text(meals[i]))),
+          ButtonSegment(
+            value: i,
+            label: FittedBox(child: Text(meals[i])),
+          ),
       ],
       selected: {meal},
       onSelectionChanged: (s) => onChanged(s.first),
@@ -989,17 +1324,63 @@ Future<AmountResult?> showAmountSheet(
   required int meal,
   bool showMeal = true,
   double? initial,
+  String? initialPortion,
+  double? initialPortionAmount,
   bool editing = false,
   String? action,
   String unitHint = 'g',
 }) {
   final isServings = recipe != null || servings;
+  final unit = food?.unit ?? unitHint;
+  // Portions you can count: the food's own (FSANZ measures), its label serving, or cup sizes for drinks.
+  final portions = <(String, double)>[
+    if (food != null) ...[
+      for (final p in food.portions.where((p) => p.$2 == food.usualAmount))
+        (portionName(p.$1), p.$2),
+      for (final p in food.portions.where((p) => p.$2 != food.usualAmount))
+        (portionName(p.$1), p.$2),
+      if (food.servingG != null) ('serving', food.servingG!),
+      if (food.portions.isEmpty && food.ml) ...[
+        ('small cup', 250.0),
+        ('regular cup', 350.0),
+        ('large cup', 450.0),
+      ],
+    ],
+  ];
   return showModalBottomSheet<AmountResult>(
     context: context,
     isScrollControlled: true,
     showDragHandle: true,
     builder: (ctx) {
-      final start = initial ?? (isServings ? 1 : (food?.usualAmount ?? (food?.ml == true ? 250 : 100)));
+      // Start on the usual portion (e.g. 1 medium banana) unless editing something else.
+      (String, double)? portion;
+      var count = 1.0;
+      if (!isServings) {
+        if (initialPortion != null &&
+            initialPortionAmount != null &&
+            initialPortionAmount > 0) {
+          portion = (initialPortion, initialPortionAmount);
+          count =
+              ((initial ?? initialPortionAmount) / initialPortionAmount * 2)
+                  .round() /
+              2;
+        } else if (initial == null && portions.isNotEmpty) {
+          final usual = food?.usualAmount;
+          portion = portions.firstWhere(
+            (p) => p.$2 == usual,
+            orElse: () => portions.first,
+          );
+          if (food?.ml == true && usual == null)
+            portion = portions[1 < portions.length ? 1 : 0]; // regular cup
+        }
+      }
+      final start =
+          initial ??
+          (isServings
+              ? 1
+              : (portion != null
+                    ? portion.$2 * count
+                    : (food?.ml == true ? 250 : 100)));
       final c = TextEditingController(text: _g(start));
       var m = meal;
       return StatefulBuilder(
@@ -1011,49 +1392,112 @@ Future<AmountResult?> showAmountSheet(
               : food != null
               ? food.forGrams(amount)
               : (fallbackPerUnit ?? Macros.zero) * amount;
-          final name = recipe?.name ?? food?.label ?? fallbackName ?? '';
-          Widget chip(String label, double v) => Padding(
-            padding: const EdgeInsets.only(right: 6),
-            child: ActionChip(
-              label: Text(label),
-              onPressed: () => set(() => c.text = _g(v)),
-            ),
-          );
+          final names = recipe != null
+              ? (title: recipe.name, detail: '')
+              : food != null && food.brand.isNotEmpty
+              ? (title: food.name, detail: food.brand)
+              : splitFoodName(food?.label ?? fallbackName ?? '');
+          void setPortion((String, double)? p, double n) {
+            portion = p;
+            count = n;
+            if (p != null) c.text = _g(p.$2 * n);
+          }
+
+          String cs(double n) => n == n.roundToDouble()
+              ? n.toStringAsFixed(0)
+              : n.toStringAsFixed(1);
+          final p = portion;
           return Padding(
-            padding: EdgeInsets.fromLTRB(20, 0, 20, 20 + MediaQuery.of(ctx).viewInsets.bottom),
+            padding: EdgeInsets.fromLTRB(
+              20,
+              0,
+              20,
+              20 + MediaQuery.of(ctx).viewInsets.bottom,
+            ),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(name, style: tt.titleLarge, maxLines: 2, overflow: TextOverflow.ellipsis),
+                Text(
+                  names.title,
+                  style: tt.titleLarge,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                if (names.detail.isNotEmpty)
+                  Text(
+                    names.detail,
+                    style: tt.bodyMedium?.copyWith(color: C.dust),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                  ),
                 const SizedBox(height: 14),
                 Row(
                   children: [
-                    if (isServings)
+                    if (isServings || p != null)
                       IconButton.filledTonal(
-                        onPressed: () => set(() => c.text = _g(math.max(0.5, amount - 0.5))),
+                        tooltip: 'Less',
+                        onPressed: () => set(() {
+                          if (p != null) {
+                            setPortion(p, count > 1 ? count - 1 : 0.5);
+                          } else {
+                            c.text = _g(math.max(0.5, amount - 0.5));
+                          }
+                        }),
                         icon: const Icon(Icons.remove),
                       ),
-                    if (isServings) const SizedBox(width: 8),
-                    SizedBox(
-                      width: 120,
-                      child: TextField(
-                        controller: c,
-                        autofocus: !isServings,
-                        keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                        inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]'))],
-                        style: numeral(26),
-                        decoration: InputDecoration(suffixText: isServings ? 'serv.' : (food?.unit ?? unitHint)),
-                        onChanged: (_) => set(() {}),
+                    if (isServings || p != null) const SizedBox(width: 8),
+                    if (p != null)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 4),
+                        child: Text(cs(count), style: numeral(30)),
+                      )
+                    else
+                      SizedBox(
+                        width: 120,
+                        child: TextField(
+                          controller: c,
+                          autofocus: !isServings && portions.isEmpty,
+                          keyboardType: const TextInputType.numberWithOptions(
+                            decimal: true,
+                          ),
+                          inputFormatters: [
+                            FilteringTextInputFormatter.allow(
+                              RegExp(r'[0-9.,]'),
+                            ),
+                          ],
+                          style: numeral(26),
+                          decoration: InputDecoration(
+                            suffixText: isServings ? 'serv.' : unit,
+                          ),
+                          onChanged: (_) => set(() {}),
+                        ),
                       ),
-                    ),
-                    if (isServings) const SizedBox(width: 8),
-                    if (isServings)
+                    if (isServings || p != null) const SizedBox(width: 8),
+                    if (isServings || p != null)
                       IconButton.filledTonal(
-                        onPressed: () => set(() => c.text = _g(amount + 0.5)),
+                        tooltip: 'More',
+                        onPressed: () => set(() {
+                          if (p != null) {
+                            setPortion(p, count < 1 ? 1 : count + 1);
+                          } else {
+                            c.text = _g(amount + 0.5);
+                          }
+                        }),
                         icon: const Icon(Icons.add),
                       ),
-                    const Spacer(),
+                    if (p != null) ...[
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          '× ${p.$1}\n${_g(amount)} $unit',
+                          style: tt.bodyMedium,
+                          maxLines: 3,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                    ] else
+                      const Spacer(),
                     Column(
                       crossAxisAlignment: CrossAxisAlignment.end,
                       children: [
@@ -1074,27 +1518,29 @@ Future<AmountResult?> showAmountSheet(
                     scrollDirection: Axis.horizontal,
                     child: Row(
                       children: [
-                        if (food != null)
-                          // The usual portion (e.g. a medium banana) first, then the rest.
-                          for (final p in [
-                            ...food.portions.where((p) => p.$2 == food.usualAmount),
-                            ...food.portions.where((p) => p.$2 != food.usualAmount),
-                          ])
-                            chip('${p.$1.length > 30 ? '${p.$1.substring(0, 29)}…' : p.$1} (${_g(p.$2)} ${food.unit})', p.$2),
-                        if (food?.servingG != null) chip('1 serving (${_g(food!.servingG!)} ${food.unit})', food.servingG!),
-                        if (food?.portions.isNotEmpty == true) ...[
-                          chip('100 ${food!.unit}', 100),
-                        ] else if (food?.ml == true) ...[
-                          chip('Small 250 ml', 250),
-                          chip('Regular 350 ml', 350),
-                          chip('Large 450 ml', 450),
-                          chip('100 ml', 100),
-                        ] else ...[
-                          chip('50 g', 50),
-                          chip('100 g', 100),
-                          chip('150 g', 150),
-                          chip('200 g', 200),
-                        ],
+                        for (final q in portions)
+                          Padding(
+                            padding: const EdgeInsets.only(right: 6),
+                            child: ChoiceChip(
+                              selected:
+                                  p != null && p.$1 == q.$1 && p.$2 == q.$2,
+                              showCheckmark: false,
+                              label: Text(
+                                '${q.$1.length > 28 ? '${q.$1.substring(0, 27)}…' : q.$1} (${_g(q.$2)} $unit)',
+                              ),
+                              onSelected: (_) => set(() => setPortion(q, 1)),
+                            ),
+                          ),
+                        Padding(
+                          padding: const EdgeInsets.only(right: 6),
+                          child: ChoiceChip(
+                            selected: p == null,
+                            showCheckmark: false,
+                            avatar: const Icon(Icons.edit, size: 16),
+                            label: Text('Enter $unit'),
+                            onSelected: (_) => set(() => portion = null),
+                          ),
+                        ),
                       ],
                     ),
                   ),
@@ -1115,14 +1561,30 @@ Future<AmountResult?> showAmountSheet(
                   children: [
                     if (editing)
                       TextButton(
-                        onPressed: () => Navigator.pop(ctx, (amount: 0.0, meal: m, delete: true)),
+                        onPressed: () => Navigator.pop(ctx, (
+                          amount: 0.0,
+                          meal: m,
+                          delete: true,
+                          portion: null,
+                          portionAmount: null,
+                        )),
                         style: TextButton.styleFrom(foregroundColor: C.red),
                         child: const Text('Delete'),
                       ),
                     const Spacer(),
                     FilledButton(
-                      onPressed: amount <= 0 ? null : () => Navigator.pop(ctx, (amount: amount, meal: m, delete: false)),
-                      child: Text(action ?? (editing ? 'Save' : 'Add to ${meals[m]}')),
+                      onPressed: amount <= 0
+                          ? null
+                          : () => Navigator.pop(ctx, (
+                              amount: amount,
+                              meal: m,
+                              delete: false,
+                              portion: p?.$1,
+                              portionAmount: p?.$2,
+                            )),
+                      child: Text(
+                        action ?? (editing ? 'Save' : 'Add to ${meals[m]}'),
+                      ),
                     ),
                   ],
                 ),
@@ -1142,7 +1604,13 @@ class _EnergyField extends StatelessWidget {
   final ValueChanged<bool> onUnit;
   final String label;
   final VoidCallback? onChanged;
-  const _EnergyField({required this.c, required this.kj, required this.onUnit, required this.label, this.onChanged});
+  const _EnergyField({
+    required this.c,
+    required this.kj,
+    required this.onUnit,
+    required this.label,
+    this.onChanged,
+  });
   @override
   Widget build(BuildContext context) => Row(
     children: [
@@ -1150,7 +1618,9 @@ class _EnergyField extends StatelessWidget {
         child: TextField(
           controller: c,
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
-          inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]'))],
+          inputFormatters: [
+            FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]')),
+          ],
           decoration: InputDecoration(labelText: label),
           onChanged: (_) => onChanged?.call(),
         ),
@@ -1170,7 +1640,11 @@ class _EnergyField extends StatelessWidget {
   );
 }
 
-Widget _macroField(TextEditingController c, String label, {VoidCallback? onChanged}) => TextField(
+Widget _macroField(
+  TextEditingController c,
+  String label, {
+  VoidCallback? onChanged,
+}) => TextField(
   controller: c,
   keyboardType: const TextInputType.numberWithOptions(decimal: true),
   inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]'))],
@@ -1180,12 +1654,30 @@ Widget _macroField(TextEditingController c, String label, {VoidCallback? onChang
 
 typedef QuickAddResult = ({String name, Macros macros, int meal, bool delete});
 
-Future<QuickAddResult?> showQuickAddSheet(BuildContext context, {required int meal, FoodEntry? entry}) {
-  final name = TextEditingController(text: entry?.name == 'Quick add' ? '' : entry?.name ?? '');
-  final e = TextEditingController(text: entry == null ? '' : _n(entry.macros.kcal));
-  final p = TextEditingController(text: entry == null || entry.macros.protein == 0 ? '' : _g(entry.macros.protein));
-  final c = TextEditingController(text: entry == null || entry.macros.carbs == 0 ? '' : _g(entry.macros.carbs));
-  final f = TextEditingController(text: entry == null || entry.macros.fat == 0 ? '' : _g(entry.macros.fat));
+Future<QuickAddResult?> showQuickAddSheet(
+  BuildContext context, {
+  required int meal,
+  FoodEntry? entry,
+}) {
+  final name = TextEditingController(
+    text: entry?.name == 'Quick add' ? '' : entry?.name ?? '',
+  );
+  final e = TextEditingController(
+    text: entry == null ? '' : _n(entry.macros.kcal),
+  );
+  final p = TextEditingController(
+    text: entry == null || entry.macros.protein == 0
+        ? ''
+        : _g(entry.macros.protein),
+  );
+  final c = TextEditingController(
+    text: entry == null || entry.macros.carbs == 0
+        ? ''
+        : _g(entry.macros.carbs),
+  );
+  final f = TextEditingController(
+    text: entry == null || entry.macros.fat == 0 ? '' : _g(entry.macros.fat),
+  );
   var kj = false;
   var m = entry?.meal ?? meal;
   return showModalBottomSheet<QuickAddResult>(
@@ -1197,19 +1689,29 @@ Future<QuickAddResult?> showQuickAddSheet(BuildContext context, {required int me
         final tt = Theme.of(ctx).textTheme;
         final energy = _num(e.text);
         return Padding(
-          padding: EdgeInsets.fromLTRB(20, 0, 20, 20 + MediaQuery.of(ctx).viewInsets.bottom),
+          padding: EdgeInsets.fromLTRB(
+            20,
+            0,
+            20,
+            20 + MediaQuery.of(ctx).viewInsets.bottom,
+          ),
           child: SingleChildScrollView(
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text('Quick add', style: tt.titleLarge),
-                Text('Just the numbers, for meals out or anything without a label.', style: tt.bodySmall),
+                Text(
+                  'Just the numbers, for meals out or anything without a label.',
+                  style: tt.bodySmall,
+                ),
                 const SizedBox(height: 14),
                 TextField(
                   controller: name,
                   textCapitalization: TextCapitalization.sentences,
-                  decoration: const InputDecoration(labelText: 'What was it? (optional)'),
+                  decoration: const InputDecoration(
+                    labelText: 'What was it? (optional)',
+                  ),
                 ),
                 const SizedBox(height: 10),
                 _EnergyField(
@@ -1222,7 +1724,10 @@ Future<QuickAddResult?> showQuickAddSheet(BuildContext context, {required int me
                 if (kj && energy != null)
                   Padding(
                     padding: const EdgeInsets.only(top: 4, left: 4),
-                    child: Text('= ${_n(energy / 4.184)} kcal', style: tt.labelSmall),
+                    child: Text(
+                      '= ${_n(energy / 4.184)} kcal',
+                      style: tt.labelSmall,
+                    ),
                   ),
                 const SizedBox(height: 10),
                 Row(
@@ -1241,7 +1746,12 @@ Future<QuickAddResult?> showQuickAddSheet(BuildContext context, {required int me
                   children: [
                     if (entry != null)
                       TextButton(
-                        onPressed: () => Navigator.pop(ctx, (name: '', macros: Macros.zero, meal: m, delete: true)),
+                        onPressed: () => Navigator.pop(ctx, (
+                          name: '',
+                          macros: Macros.zero,
+                          meal: m,
+                          delete: true,
+                        )),
                         style: TextButton.styleFrom(foregroundColor: C.red),
                         child: const Text('Delete'),
                       ),
@@ -1260,7 +1770,9 @@ Future<QuickAddResult?> showQuickAddSheet(BuildContext context, {required int me
                               meal: m,
                               delete: false,
                             )),
-                      child: Text(entry == null ? 'Add to ${meals[m]}' : 'Save'),
+                      child: Text(
+                        entry == null ? 'Add to ${meals[m]}' : 'Save',
+                      ),
                     ),
                   ],
                 ),
@@ -1274,7 +1786,11 @@ Future<QuickAddResult?> showQuickAddSheet(BuildContext context, {required int me
 }
 
 /// Create a food from its nutrition label (per 100 g).
-Future<Food?> showCustomFoodSheet(BuildContext context, {String? barcode, String name = ''}) {
+Future<Food?> showCustomFoodSheet(
+  BuildContext context, {
+  String? barcode,
+  String name = '',
+}) {
   final n = TextEditingController(text: name);
   final b = TextEditingController();
   final e = TextEditingController();
@@ -1293,15 +1809,24 @@ Future<Food?> showCustomFoodSheet(BuildContext context, {String? barcode, String
         final energy = _num(e.text);
         final ok = n.text.trim().isNotEmpty && energy != null;
         return Padding(
-          padding: EdgeInsets.fromLTRB(20, 0, 20, 20 + MediaQuery.of(ctx).viewInsets.bottom),
+          padding: EdgeInsets.fromLTRB(
+            20,
+            0,
+            20,
+            20 + MediaQuery.of(ctx).viewInsets.bottom,
+          ),
           child: SingleChildScrollView(
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text('Create food', style: tt.titleLarge),
-                Text('Copy the "per 100 g" column from the nutrition label.', style: tt.bodySmall),
-                if (barcode != null) Text('Barcode $barcode', style: tt.labelSmall),
+                Text(
+                  'Copy the "per 100 g" column from the nutrition label.',
+                  style: tt.bodySmall,
+                ),
+                if (barcode != null)
+                  Text('Barcode $barcode', style: tt.labelSmall),
                 const SizedBox(height: 14),
                 TextField(
                   controller: n,
@@ -1313,7 +1838,9 @@ Future<Food?> showCustomFoodSheet(BuildContext context, {String? barcode, String
                 TextField(
                   controller: b,
                   textCapitalization: TextCapitalization.words,
-                  decoration: const InputDecoration(labelText: 'Brand (optional)'),
+                  decoration: const InputDecoration(
+                    labelText: 'Brand (optional)',
+                  ),
                 ),
                 const SizedBox(height: 10),
                 _EnergyField(
@@ -1338,8 +1865,13 @@ Future<Food?> showCustomFoodSheet(BuildContext context, {String? barcode, String
                   width: 180,
                   child: TextField(
                     controller: s,
-                    keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                    decoration: const InputDecoration(labelText: 'Serving size (optional)', suffixText: 'g'),
+                    keyboardType: const TextInputType.numberWithOptions(
+                      decimal: true,
+                    ),
+                    decoration: const InputDecoration(
+                      labelText: 'Serving size (optional)',
+                      suffixText: 'g',
+                    ),
                   ),
                 ),
                 const SizedBox(height: 16),
@@ -1351,7 +1883,9 @@ Future<Food?> showCustomFoodSheet(BuildContext context, {String? barcode, String
                         : () => Navigator.pop(
                             ctx,
                             Food(
-                              id: barcode != null ? 'off:$barcode' : 'custom:${FoodStore.newId()}',
+                              id: barcode != null
+                                  ? 'off:$barcode'
+                                  : 'custom:${FoodStore.newId()}',
                               name: n.text.trim(),
                               brand: b.text.trim(),
                               barcode: barcode,
@@ -1383,7 +1917,9 @@ Future<void> showTargetsSheet(BuildContext context, AppStore store) {
   final p = TextEditingController(text: _n(t.protein));
   final c = TextEditingController(text: _n(t.carbs));
   final f = TextEditingController(text: _n(t.fat));
-  final x = TextEditingController(text: t.trainingExtra == 0 ? '' : _n(t.trainingExtra));
+  final x = TextEditingController(
+    text: t.trainingExtra == 0 ? '' : _n(t.trainingExtra),
+  );
   final series = store.weightSeries;
   final kg = series.isEmpty ? null : series.last.value;
   final maint = food.maintenance(store.weights);
@@ -1395,16 +1931,25 @@ Future<void> showTargetsSheet(BuildContext context, AppStore store) {
       builder: (ctx, set) {
         final tt = Theme.of(ctx).textTheme;
         final kcal = _num(k.text) ?? 0;
-        final pg = _num(p.text) ?? 0, cg = _num(c.text) ?? 0, fg = _num(f.text) ?? 0;
+        final pg = _num(p.text) ?? 0,
+            cg = _num(c.text) ?? 0,
+            fg = _num(f.text) ?? 0;
         final fromMacros = pg * 4 + cg * 4 + fg * 9;
         final hints = <String>[
-          if (maint != null) 'You maintain at about ${_n(maint.toDouble())} kcal. For fat loss, about 300–500 below that is a common start.',
+          if (maint != null)
+            'You maintain at about ${_n(maint.toDouble())} kcal. For fat loss, about 300–500 below that is a common start.',
           if (maint == null && kg != null)
             'Rough start: about ${_n(kg * 30)} kcal a day maintains ${fmtKg(kg)} kg for an active person. Gymmy will refine this from your logs.',
-          if (kg != null) 'Protein: about ${_n(kg * 1.6)}–${_n(kg * 2.2)} g a day (1.6–2.2 g per kg) supports muscle while lifting.',
+          if (kg != null)
+            'Protein: about ${_n(kg * 1.6)}–${_n(kg * 2.2)} g a day (1.6–2.2 g per kg) supports muscle while lifting.',
         ];
         return Padding(
-          padding: EdgeInsets.fromLTRB(20, 0, 20, 20 + MediaQuery.of(ctx).viewInsets.bottom),
+          padding: EdgeInsets.fromLTRB(
+            20,
+            0,
+            20,
+            20 + MediaQuery.of(ctx).viewInsets.bottom,
+          ),
           child: SingleChildScrollView(
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -1412,22 +1957,42 @@ Future<void> showTargetsSheet(BuildContext context, AppStore store) {
               children: [
                 Text('Daily targets', style: tt.titleLarge),
                 for (final h in hints)
-                  Padding(padding: const EdgeInsets.only(top: 6), child: Text(h, style: tt.bodySmall)),
+                  Padding(
+                    padding: const EdgeInsets.only(top: 6),
+                    child: Text(h, style: tt.bodySmall),
+                  ),
                 const SizedBox(height: 14),
                 TextField(
                   controller: k,
                   keyboardType: TextInputType.number,
-                  decoration: const InputDecoration(labelText: 'Calories', suffixText: 'kcal'),
+                  decoration: const InputDecoration(
+                    labelText: 'Calories',
+                    suffixText: 'kcal',
+                  ),
                   onChanged: (_) => set(() {}),
                 ),
                 const SizedBox(height: 10),
                 Row(
                   children: [
-                    Expanded(child: _macroField(p, 'Protein', onChanged: () => set(() {}))),
+                    Expanded(
+                      child: _macroField(
+                        p,
+                        'Protein',
+                        onChanged: () => set(() {}),
+                      ),
+                    ),
                     const SizedBox(width: 8),
-                    Expanded(child: _macroField(c, 'Carbs', onChanged: () => set(() {}))),
+                    Expanded(
+                      child: _macroField(
+                        c,
+                        'Carbs',
+                        onChanged: () => set(() {}),
+                      ),
+                    ),
                     const SizedBox(width: 8),
-                    Expanded(child: _macroField(f, 'Fat', onChanged: () => set(() {}))),
+                    Expanded(
+                      child: _macroField(f, 'Fat', onChanged: () => set(() {})),
+                    ),
                   ],
                 ),
                 const SizedBox(height: 6),
@@ -1437,13 +2002,23 @@ Future<void> showTargetsSheet(BuildContext context, AppStore store) {
                       child: Text(
                         'Macros add up to ${_n(fromMacros)} kcal',
                         style: tt.labelSmall?.copyWith(
-                          color: (fromMacros - kcal).abs() > 100 ? C.yellow : C.dust,
+                          color: (fromMacros - kcal).abs() > 100
+                              ? C.yellow
+                              : C.dust,
                         ),
                       ),
                     ),
                     TextButton(
                       onPressed: () => set(
-                        () => c.text = _n(math.max(0, ((_num(k.text) ?? 0) - (_num(p.text) ?? 0) * 4 - (_num(f.text) ?? 0) * 9) / 4)),
+                        () => c.text = _n(
+                          math.max(
+                            0,
+                            ((_num(k.text) ?? 0) -
+                                    (_num(p.text) ?? 0) * 4 -
+                                    (_num(f.text) ?? 0) * 9) /
+                                4,
+                          ),
+                        ),
                       ),
                       child: const Text('Fill carbs from the rest'),
                     ),
@@ -1456,7 +2031,8 @@ Future<void> showTargetsSheet(BuildContext context, AppStore store) {
                   decoration: const InputDecoration(
                     labelText: 'Extra on training days (optional)',
                     suffixText: 'kcal',
-                    helperText: 'Added on days you do a program or free-log workout',
+                    helperText:
+                        'Added on days you do a program or free-log workout',
                   ),
                 ),
                 const SizedBox(height: 16),
@@ -1506,8 +2082,10 @@ class RecipesPage extends StatelessWidget {
         appBar: AppBar(title: const Text('Recipes')),
         floatingActionButton: FloatingActionButton.extended(
           heroTag: null,
-          onPressed: () =>
-              Navigator.push(context, MaterialPageRoute(builder: (_) => RecipeEditor(store: store))),
+          onPressed: () => Navigator.push(
+            context,
+            MaterialPageRoute(builder: (_) => RecipeEditor(store: store)),
+          ),
           icon: const Icon(Icons.add),
           label: const Text('New recipe'),
         ),
@@ -1528,13 +2106,17 @@ class RecipesPage extends StatelessWidget {
                   for (final r in food.recipes)
                     _FoodTile(
                       title: r.name,
-                      subtitle:
-                          '${_n(r.perServing.kcal)} kcal, ${_g(r.perServing.protein)} g protein per serving · '
-                          '${_g(r.servings)} serving${r.servings == 1 ? '' : 's'}, ${r.ingredients.length} ingredients',
+                      detail:
+                          'Makes ${_g(r.servings)} serving${r.servings == 1 ? '' : 's'}, ${r.ingredients.length} ingredients',
+                      meta:
+                          'Per serving · ${_g(r.perServing.protein)} g protein',
+                      kcal: _n(r.perServing.kcal),
                       icon: Icons.menu_book_outlined,
                       onTap: () => Navigator.push(
                         context,
-                        MaterialPageRoute(builder: (_) => RecipeEditor(store: store, recipe: r)),
+                        MaterialPageRoute(
+                          builder: (_) => RecipeEditor(store: store, recipe: r),
+                        ),
                       ),
                     ),
                 ],
@@ -1583,7 +2165,12 @@ class _RecipeEditorState extends State<RecipeEditor> {
     final ing = await Navigator.push<Ingredient>(
       context,
       MaterialPageRoute(
-        builder: (_) => AddFoodPage(store: widget.store, day: dayKey(DateTime.now()), meal: 0, pickOnly: true),
+        builder: (_) => AddFoodPage(
+          store: widget.store,
+          day: dayKey(DateTime.now()),
+          meal: 0,
+          pickOnly: true,
+        ),
       ),
     );
     if (ing == null) return;
@@ -1593,7 +2180,10 @@ class _RecipeEditorState extends State<RecipeEditor> {
     });
   }
 
-  bool get _valid => _name.text.trim().isNotEmpty && _r.ingredients.isNotEmpty && (_num(_servings.text) ?? 0) > 0;
+  bool get _valid =>
+      _name.text.trim().isNotEmpty &&
+      _r.ingredients.isNotEmpty &&
+      (_num(_servings.text) ?? 0) > 0;
 
   void _save() {
     _r
@@ -1615,7 +2205,10 @@ class _RecipeEditorState extends State<RecipeEditor> {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.end,
         children: [
-          SizedBox(width: 92, child: Text(label, style: tt.labelMedium?.copyWith(color: C.dust))),
+          SizedBox(
+            width: 92,
+            child: Text(label, style: tt.labelMedium?.copyWith(color: C.dust)),
+          ),
           Text(_n(m.kcal), style: numeral(24)),
           Text(' kcal', style: tt.labelSmall),
           const Spacer(),
@@ -1638,10 +2231,18 @@ class _RecipeEditorState extends State<RecipeEditor> {
                   context: context,
                   builder: (ctx) => AlertDialog(
                     title: const Text('Delete recipe?'),
-                    content: const Text('Meals you already logged keep their calories.'),
+                    content: const Text(
+                      'Meals you already logged keep their calories.',
+                    ),
                     actions: [
-                      TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
-                      FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Delete')),
+                      TextButton(
+                        onPressed: () => Navigator.pop(ctx, false),
+                        child: const Text('Cancel'),
+                      ),
+                      FilledButton(
+                        onPressed: () => Navigator.pop(ctx, true),
+                        child: const Text('Delete'),
+                      ),
                     ],
                   ),
                 );
@@ -1652,7 +2253,10 @@ class _RecipeEditorState extends State<RecipeEditor> {
               },
               icon: const Icon(Icons.delete_outline),
             ),
-          TextButton(onPressed: _valid ? _save : null, child: const Text('Save')),
+          TextButton(
+            onPressed: _valid ? _save : null,
+            child: const Text('Save'),
+          ),
         ],
       ),
       body: ListView(
@@ -1661,7 +2265,10 @@ class _RecipeEditorState extends State<RecipeEditor> {
           TextField(
             controller: _name,
             textCapitalization: TextCapitalization.sentences,
-            decoration: const InputDecoration(labelText: 'Recipe name', hintText: 'Chicken burrito bowls'),
+            decoration: const InputDecoration(
+              labelText: 'Recipe name',
+              hintText: 'Chicken burrito bowls',
+            ),
             onChanged: (_) => setState(() {}),
           ),
           const SizedBox(height: 10),
@@ -1670,7 +2277,9 @@ class _RecipeEditorState extends State<RecipeEditor> {
               Text('Makes', style: tt.bodyMedium),
               const SizedBox(width: 10),
               IconButton.filledTonal(
-                onPressed: () => setState(() => _servings.text = _g(math.max(1, servings - 1))),
+                onPressed: () => setState(
+                  () => _servings.text = _g(math.max(1, servings - 1)),
+                ),
                 icon: const Icon(Icons.remove),
               ),
               SizedBox(
@@ -1678,20 +2287,29 @@ class _RecipeEditorState extends State<RecipeEditor> {
                 child: TextField(
                   controller: _servings,
                   textAlign: TextAlign.center,
-                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                  ),
                   style: numeral(22),
                   onChanged: (_) => setState(() {}),
                 ),
               ),
               IconButton.filledTonal(
-                onPressed: () => setState(() => _servings.text = _g(servings + 1)),
+                onPressed: () =>
+                    setState(() => _servings.text = _g(servings + 1)),
                 icon: const Icon(Icons.add),
               ),
               const SizedBox(width: 10),
               Text('servings', style: tt.bodyMedium),
             ],
           ),
-          SectionTitle('Ingredients', trailing: Text('${_g(_r.totalGrams)} g total', style: tt.labelSmall)),
+          SectionTitle(
+            'Ingredients',
+            trailing: Text(
+              '${_g(_r.totalGrams)} g total',
+              style: tt.labelSmall,
+            ),
+          ),
           for (var i = 0; i < _r.ingredients.length; i++)
             Padding(
               padding: const EdgeInsets.only(bottom: 6),
@@ -1701,7 +2319,12 @@ class _RecipeEditorState extends State<RecipeEditor> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(_r.ingredients[i].food.label, style: tt.bodyMedium, maxLines: 2, overflow: TextOverflow.ellipsis),
+                        Text(
+                          _r.ingredients[i].food.label,
+                          style: tt.bodyMedium,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                        ),
                         Text(
                           '${_n(_r.ingredients[i].macros.kcal)} kcal, ${_g(_r.ingredients[i].macros.protein)} g protein',
                           style: tt.labelSmall,
@@ -1713,10 +2336,18 @@ class _RecipeEditorState extends State<RecipeEditor> {
                     width: 86,
                     child: TextField(
                       controller: _grams[i],
-                      keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                      inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]'))],
-                      decoration: InputDecoration(suffixText: _r.ingredients[i].food.unit),
-                      onChanged: (v) => setState(() => _r.ingredients[i].grams = _num(v) ?? 0),
+                      keyboardType: const TextInputType.numberWithOptions(
+                        decimal: true,
+                      ),
+                      inputFormatters: [
+                        FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]')),
+                      ],
+                      decoration: InputDecoration(
+                        suffixText: _r.ingredients[i].food.unit,
+                      ),
+                      onChanged: (v) => setState(
+                        () => _r.ingredients[i].grams = _num(v) ?? 0,
+                      ),
                     ),
                   ),
                   IconButton(
@@ -1740,7 +2371,10 @@ class _RecipeEditorState extends State<RecipeEditor> {
           ),
           const SizedBox(height: 16),
           Container(
-            decoration: BoxDecoration(color: C.mat, borderRadius: BorderRadius.circular(16)),
+            decoration: BoxDecoration(
+              color: C.mat,
+              borderRadius: BorderRadius.circular(16),
+            ),
             padding: const EdgeInsets.fromLTRB(14, 6, 14, 14),
             child: Column(
               children: [
@@ -1749,7 +2383,9 @@ class _RecipeEditorState extends State<RecipeEditor> {
                 macroRow(
                   'Per serving',
                   per,
-                  extra: _r.totalGrams > 0 ? '\n${_g(_r.totalGrams / _r.servings)} g raw weight' : null,
+                  extra: _r.totalGrams > 0
+                      ? '\n${_g(_r.totalGrams / _r.servings)} g raw weight'
+                      : null,
                 ),
               ],
             ),
