@@ -29,7 +29,9 @@ class Food {
   final Macros per100;
   final double? servingG;
   final bool ml; // a drink measured in ml (nutrition per 100 mL)
+  final List<(String, double)> portions; // e.g. ("1 banana, medium", 127.4) in g or ml
   const Food({
+    this.portions = const [],
     required this.id,
     required this.name,
     this.brand = '',
@@ -41,7 +43,15 @@ class Food {
 
   String get label => brand.isEmpty ? name : '$name, $brand';
   String get unit => ml ? 'ml' : 'g';
-  bool get isGeneric => id.startsWith('gen:') || id.startsWith('afcd:');
+  bool get isGeneric => id.startsWith('gen:') || id.startsWith('afcd:') || id.startsWith('au:');
+
+  /// The usual amount: a medium or regular portion, else the label serving, else the first portion.
+  double? get usualAmount {
+    for (final p in portions) {
+      if (RegExp(r'\b(medium|regular)\b').hasMatch(p.$1)) return p.$2;
+    }
+    return servingG ?? (portions.isEmpty ? null : portions.first.$2);
+  }
   Macros forGrams(double g) => per100 * (g / 100);
 
   Map<String, dynamic> toJson() => {
@@ -52,6 +62,7 @@ class Food {
     'm': per100.toJson(),
     if (servingG != null) 's': servingG,
     if (ml) 'ml': true,
+    if (portions.isNotEmpty) 'pt': [for (final p in portions) [p.$1, p.$2]],
   };
   factory Food.fromJson(Map<String, dynamic> j) => Food(
     id: j['id'] as String,
@@ -61,6 +72,10 @@ class Food {
     per100: Macros.fromJson(j['m'] as List),
     servingG: (j['s'] as num?)?.toDouble(),
     ml: j['ml'] == true,
+    portions: [
+      for (final p in (j['pt'] as List? ?? const []))
+        ((p as List)[0] as String, (p[1] as num).toDouble()),
+    ],
   );
 }
 
@@ -288,7 +303,7 @@ class FoodStore extends ChangeNotifier {
     for (final f in saved) {
       if (f.id == id) return f;
     }
-    if (id.startsWith('afcd:')) {
+    if (id.startsWith('afcd:') || id.startsWith('au:')) {
       for (final f in afcdFoods) {
         if (f.id == id) return f;
       }
@@ -672,28 +687,31 @@ final genericFoods = <Food>[
 ];
 
 // ---------------------------------------------------------------------------
-// Australian Food Composition Database (FSANZ, Release 3), bundled for offline use.
-// Built by tools/afcd/build_afcd.py into assets/afcd.json.
+// Australian foods from FSANZ (AUSNUT 2023 + Australian Food Composition Database Release 3),
+// bundled for offline use. Built by tools/afcd/build_foods_au.py into assets/foods_au.json.
 // ---------------------------------------------------------------------------
 
 List<Food> afcdFoods = [];
-const afcdCredit = 'Australian Food Composition Database, Food Standards Australia New Zealand';
+const afcdCredit = 'AUSNUT 2023 and the Australian Food Composition Database, Food Standards Australia New Zealand';
 
 Future<void> loadAfcd() async {
   if (afcdFoods.isNotEmpty) return;
   try {
-    final j = jsonDecode(await rootBundle.loadString('assets/afcd.json')) as Map<String, dynamic>;
+    final j = jsonDecode(await rootBundle.loadString('assets/foods_au.json')) as Map<String, dynamic>;
     afcdFoods = [
       for (final f in j['foods'] as List)
         Food(
-          id: 'afcd:${f[0]}',
+          id: f[0] as String,
           name: f[1] as String,
           per100: Macros((f[2] as num).toDouble(), (f[3] as num).toDouble(), (f[4] as num).toDouble(), (f[5] as num).toDouble()),
           ml: f[6] == 1,
+          portions: [
+            for (final p in f[7] as List) ((p as List)[0] as String, (p[1] as num).toDouble()),
+          ],
         ),
     ];
   } catch (e) {
-    debugPrint('AFCD not loaded: $e');
+    debugPrint('Australian foods not loaded: $e');
   }
 }
 
@@ -711,6 +729,13 @@ double? matchScore(String name, List<String> words) {
     score += 1 - i / (n.length + 1); // earlier is better
   }
   if (n.startsWith(words.first)) score += 3;
+  // "Banana, cavendish" beats "Banana split": the food's main name is exactly what you typed.
+  final main = n.split(',').first.trim();
+  if (words.contains(main) || main == words.join(' ')) score += 2;
+  if (n.contains('not further defined')) score += 1; // FSANZ's generic, everyday version
+  if (n.contains('raw')) score += 0.3;
+  if (n.contains(', white')) score += 0.4; // white rice, white bread
+  if (n.contains("cow's milk")) score += 0.8; // plain "latte" -> made with cow's milk
   // Push less likely versions down, unless you searched for them.
   for (final odd in _unlikely) {
     if (n.contains(odd) && !words.any(odd.contains)) score -= 1.5;
@@ -718,7 +743,11 @@ double? matchScore(String name, List<String> words) {
   return score - n.length / 200; // prefer shorter, plainer names
 }
 
-const _unlikely = ['powder', 'human', 'infant', 'yolk', 'chip', 'dried', 'dehydrated', 'concentrate', 'canned', 'skin & fat'];
+const _unlikely = [
+  'powder', 'human', 'infant', 'yolk', 'chip', 'dried', 'dehydrated', 'concentrate', 'canned', 'skin & fat',
+  'mix', 'emu', 'duck', 'quail', 'albumen', 'goose', 'duck egg', 'scotch', 'preserved', 'home-brewed', 'de-alcoholised', 'split',
+  'sweet', 'baby', 'toddler', 'gluten free', 'decaffeinated', 'breadcrumb', 'battered', 'fried',
+];
 
 List<Food> _ranked(Iterable<Food> foods, List<String> words) {
   final scored = <(Food, double)>[];

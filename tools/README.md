@@ -8,4 +8,4 @@ Helper scripts used to create data and art; not part of the app build.
 
 Paths inside the scripts point to the original build sandbox (`/home/claude/...`); change them before running.
 
-- `afcd/build_afcd.py`: converts the FSANZ Australian Food Composition Database (Release 3) "Nutrient profiles" Excel into `assets/afcd.json` (kcal from kJ with fibre, protein, available carbs, fat; drinks per 100 mL). Source: foodstandards.gov.au AFCD data files.
+- `afcd/build_foods_au.py`: merges FSANZ AUSNUT 2023 (food details, nutrient profiles, food measures) and the Australian Food Composition Database Release 3 (nutrient profiles) into `assets/foods_au.json`: kcal from kJ with fibre, protein, available carbs, fat; drinks per 100 mL; portions from the measures file. Sources: foodstandards.gov.au AUSNUT and AFCD data files.

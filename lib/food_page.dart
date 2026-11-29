@@ -999,7 +999,7 @@ Future<AmountResult?> showAmountSheet(
     isScrollControlled: true,
     showDragHandle: true,
     builder: (ctx) {
-      final start = initial ?? (isServings ? 1 : (food?.servingG ?? (food?.ml == true ? 250 : 100)));
+      final start = initial ?? (isServings ? 1 : (food?.usualAmount ?? (food?.ml == true ? 250 : 100)));
       final c = TextEditingController(text: _g(start));
       var m = meal;
       return StatefulBuilder(
@@ -1074,8 +1074,17 @@ Future<AmountResult?> showAmountSheet(
                     scrollDirection: Axis.horizontal,
                     child: Row(
                       children: [
+                        if (food != null)
+                          // The usual portion (e.g. a medium banana) first, then the rest.
+                          for (final p in [
+                            ...food.portions.where((p) => p.$2 == food.usualAmount),
+                            ...food.portions.where((p) => p.$2 != food.usualAmount),
+                          ])
+                            chip('${p.$1.length > 30 ? '${p.$1.substring(0, 29)}…' : p.$1} (${_g(p.$2)} ${food.unit})', p.$2),
                         if (food?.servingG != null) chip('1 serving (${_g(food!.servingG!)} ${food.unit})', food.servingG!),
-                        if (food?.ml == true) ...[
+                        if (food?.portions.isNotEmpty == true) ...[
+                          chip('100 ${food!.unit}', 100),
+                        ] else if (food?.ml == true) ...[
                           chip('Small 250 ml', 250),
                           chip('Regular 350 ml', 350),
                           chip('Large 450 ml', 450),
