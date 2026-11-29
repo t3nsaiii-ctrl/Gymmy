@@ -580,10 +580,15 @@ class _AddFoodPageState extends State<AddFoodPage> {
       });
       return;
     }
-    _debounce = Timer(const Duration(milliseconds: 600), () => _searchOnline(q));
+    // Search once you pause typing (Open Food Facts limits searches to ~10 a minute).
+    _debounce = Timer(const Duration(milliseconds: 1200), () => _searchOnline(q));
   }
 
-  Future<void> _searchOnline(String q) async {
+  String? _lastQuery;
+
+  Future<void> _searchOnline(String q, {bool retry = false}) async {
+    if (!retry && q == _lastQuery && _error == null) return;
+    _lastQuery = q;
     final id = ++_searchId;
     setState(() {
       _loading = true;
@@ -782,7 +787,15 @@ class _AddFoodPageState extends State<AddFoodPage> {
                 if (q.length >= 3) ...[
                   section('Open Food Facts'),
                   if (_error != null)
-                    Padding(padding: const EdgeInsets.all(8), child: Text(_error!, style: tt.bodySmall))
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(8, 4, 8, 4),
+                      child: Row(
+                        children: [
+                          Expanded(child: Text(_error!, style: tt.bodySmall)),
+                          TextButton(onPressed: () => _searchOnline(q, retry: true), child: const Text('Retry')),
+                        ],
+                      ),
+                    )
                   else if (_loading && online.isEmpty)
                     Padding(padding: const EdgeInsets.all(8), child: Text('Searching…', style: tt.bodySmall))
                   else if (online.isEmpty)

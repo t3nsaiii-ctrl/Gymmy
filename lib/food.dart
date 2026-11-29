@@ -387,11 +387,17 @@ class FoodLookupException implements Exception {
   String toString() => message;
 }
 
-/// Open Food Facts (free, open food database). Australian products are searched first.
+/// Open Food Facts (free, open food database). Australian products are preferred.
+///
+/// Full-text search is rate limited by Open Food Facts (10 searches a minute per user), so
+/// results are cached, the app only searches once you stop typing, and it tries the newer
+/// Search-a-licious service before the legacy search.
 class OpenFoodFacts {
   static http.Client client = http.Client();
   static const _headers = {'User-Agent': 'Gymmy/2.7 (https://github.com/t3nsaiii-ctrl/Gymmy)'};
-  static const _fields = 'code,product_name,product_name_en,brands,nutriments,serving_quantity';
+  static const _fields = 'code,product_name,product_name_en,brands,nutriments,serving_quantity,countries_tags';
+  static final Map<String, List<Food>> _cache = {};
+  static final List<DateTime> _legacyCalls = [];
 
   /// Look up a barcode. Returns null if Open Food Facts doesn't know it or has no nutrition for it.
   static Future<Food?> barcode(String code) async {
@@ -401,42 +407,106 @@ class OpenFoodFacts {
     return parse(Map<String, dynamic>.from(j['product'] as Map), code: code);
   }
 
-  /// Full-text search: Australian products first, then worldwide.
-  static Future<List<Food>> search(String q) async {
+  /// Full-text search, Australian products first.
+  static Future<List<Food>> search(String query) async {
+    final q = query.trim().toLowerCase();
+    final hit = _cache[q];
+    if (hit != null) return hit;
+    List<Food> out = [];
+    Object? firstError;
+    try {
+      out = await _searchalicious(q);
+    } catch (e) {
+      firstError = e;
+    }
+    if (out.isEmpty) {
+      try {
+        out = await _legacy(q, 'au.openfoodfacts.org');
+        if (out.isEmpty) out = await _legacy(q, 'world.openfoodfacts.org');
+      } catch (e) {
+        throw firstError is FoodLookupException && e is! FoodLookupException ? firstError : e;
+      }
+    }
+    _cache[q] = out;
+    return out;
+  }
+
+  static Future<List<Food>> _searchalicious(String q) async {
+    final uri = Uri.https('search.openfoodfacts.org', '/search', {
+      'q': q,
+      'page_size': '40',
+      'langs': 'en',
+      'fields': _fields,
+    });
+    final j = await _get(uri, timeout: 10);
+    final hits = j['hits'];
+    if (hits is! List) return [];
+    final au = <Food>[], rest = <Food>[];
+    final seen = <String>{};
+    for (final h in hits) {
+      if (h is! Map) continue;
+      final p = Map<String, dynamic>.from(h);
+      final f = parse(p);
+      if (f == null || !seen.add(f.id)) continue;
+      final countries = p['countries_tags'];
+      (countries is List && countries.contains('en:australia') ? au : rest).add(f);
+    }
+    return [...au, ...rest];
+  }
+
+  static Future<List<Food>> _legacy(String q, String host) async {
+    final now = DateTime.now();
+    _legacyCalls.removeWhere((t) => now.difference(t).inSeconds >= 60);
+    if (_legacyCalls.length >= 8) {
+      final wait = 60 - now.difference(_legacyCalls.first).inSeconds;
+      throw FoodLookupException(
+        'Open Food Facts allows about 10 searches a minute. Try again in ${wait}s, '
+        'or scan the barcode instead (no limit).',
+      );
+    }
+    _legacyCalls.add(now);
+    final uri = Uri.https(host, '/cgi/search.pl', {
+      'search_terms': q,
+      'search_simple': '1',
+      'action': 'process',
+      'json': '1',
+      'page_size': '30',
+      'fields': _fields,
+    });
+    final j = await _get(uri, timeout: 20);
     final out = <Food>[];
     final seen = <String>{};
-    for (final host in ['au.openfoodfacts.org', 'world.openfoodfacts.org']) {
-      final uri = Uri.https(host, '/cgi/search.pl', {
-        'search_terms': q,
-        'search_simple': '1',
-        'action': 'process',
-        'json': '1',
-        'page_size': '25',
-        'fields': _fields,
-      });
-      final j = await _get(uri);
-      for (final p in (j['products'] as List? ?? const [])) {
-        if (p is! Map) continue;
-        final f = parse(Map<String, dynamic>.from(p));
-        if (f != null && seen.add(f.id)) out.add(f);
-      }
-      if (out.length >= 12) break;
+    for (final p in (j['products'] as List? ?? const [])) {
+      if (p is! Map) continue;
+      final f = parse(Map<String, dynamic>.from(p));
+      if (f != null && seen.add(f.id)) out.add(f);
     }
     return out;
   }
 
-  static Future<Map<String, dynamic>> _get(Uri uri) async {
+  static Future<Map<String, dynamic>> _get(Uri uri, {int timeout = 15}) async {
+    http.Response r;
     try {
-      final r = await client.get(uri, headers: _headers).timeout(const Duration(seconds: 12));
-      if (r.statusCode == 404) return {};
-      if (r.statusCode != 200) throw FoodLookupException('Food database error (${r.statusCode}). Try again.');
-      return jsonDecode(utf8.decode(r.bodyBytes)) as Map<String, dynamic>;
+      r = await client.get(uri, headers: _headers).timeout(Duration(seconds: timeout));
     } on TimeoutException {
-      throw FoodLookupException('The food database took too long. Check your connection and try again.');
-    } on FoodLookupException {
-      rethrow;
+      throw FoodLookupException('Open Food Facts is slow right now. Try again, or scan the barcode.');
     } catch (_) {
-      throw FoodLookupException("Couldn't reach the food database. Check your connection.");
+      throw FoodLookupException("Couldn't reach Open Food Facts. Check your internet connection.");
+    }
+    if (r.statusCode == 404) return {};
+    if (r.statusCode == 429) {
+      throw FoodLookupException('Open Food Facts allows about 10 searches a minute. Wait a minute and try again.');
+    }
+    if (r.statusCode >= 500) {
+      throw FoodLookupException('Open Food Facts is busy (error ${r.statusCode}). Try again in a minute.');
+    }
+    if (r.statusCode != 200) throw FoodLookupException('Open Food Facts error ${r.statusCode}. Try again.');
+    try {
+      final j = jsonDecode(utf8.decode(r.bodyBytes));
+      return j is Map<String, dynamic> ? j : {};
+    } catch (_) {
+      // Sometimes an HTML "busy" page comes back instead of data.
+      throw FoodLookupException('Open Food Facts sent back something unexpected. Try again in a minute.');
     }
   }
 
@@ -458,10 +528,15 @@ class OpenFoodFacts {
       if (kj != null) kcal = kj / 4.184;
     }
     if (kcal == null) return null;
-    final name = ((p['product_name_en'] as String?)?.trim().isNotEmpty == true
-            ? p['product_name_en'] as String
-            : (p['product_name'] as String?) ?? '')
-        .trim();
+    String text(Object? v) {
+      if (v is String) return v.trim();
+      if (v is Map) return text(v['en'] ?? v['main'] ?? (v.values.isEmpty ? null : v.values.first));
+      if (v is List && v.isNotEmpty) return text(v.first);
+      return '';
+    }
+
+    final en = text(p['product_name_en']);
+    final name = en.isNotEmpty ? en : text(p['product_name']);
     if (name.isEmpty) return null;
     final brandsRaw = p['brands'];
     final brand = (brandsRaw is List ? brandsRaw.join(', ') : (brandsRaw as String? ?? '')).split(',').first.trim();
