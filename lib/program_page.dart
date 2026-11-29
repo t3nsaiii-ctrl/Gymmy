@@ -722,7 +722,8 @@ class _TodayShortcuts extends StatelessWidget {
                 child: Text(
                   'Weigh in each morning after you wake up: after the toilet, before food or water. '
                   'Same conditions every day keep the trend honest.',
-                  style: Theme.of(context).textTheme.labelSmall?.copyWith(height: 1.35),
+                  style: Theme.of(context).textTheme.labelSmall
+                      ?.copyWith(height: 1.35),
                 ),
               ),
             ],
@@ -771,10 +772,18 @@ class _Shortcut extends StatelessWidget {
                     text,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13, color: fg),
+                    style: TextStyle(
+                      fontWeight: FontWeight.w600,
+                      fontSize: 13,
+                      color: fg,
+                    ),
                   ),
                 ),
-                Icon(Icons.chevron_right, size: 16, color: fg.withValues(alpha: 0.7)),
+                Icon(
+                  Icons.chevron_right,
+                  size: 16,
+                  color: fg.withValues(alpha: 0.7),
+                ),
               ],
             ),
           ),
@@ -1231,15 +1240,46 @@ class ProgramDayPage extends StatelessWidget {
                   children: [
                     for (var g = 0; g < day.groups.length; g++) ...[
                       _GroupHeader(group: day.groups[g]),
-                      for (var e = 0; e < day.groups[g].exercises.length; e++)
-                        _ExerciseCard(
+                      if (ProgramStore.isSupersetGroup(day.groups[g]))
+                        _SupersetCard(
+                          key: ValueKey('ss-${day.key}-$g'),
                           prog: prog,
                           day: day,
                           g: g,
-                          e: e,
+                          members: [
+                            for (
+                              var e = 0;
+                              e < day.groups[g].exercises.length;
+                              e++
+                            )
+                              (e, false),
+                          ],
                           timer: timer,
                           color: C.group(day.groups[g].name),
-                        ),
+                        )
+                      else
+                        for (var e = 0; e < day.groups[g].exercises.length; e++)
+                          if (prog.partnerAt(day, g, e) != null)
+                            _SupersetCard(
+                              key: ValueKey('ss-${day.key}-$g-$e'),
+                              prog: prog,
+                              day: day,
+                              g: g,
+                              members: [(e, false), (e, true)],
+                              timer: timer,
+                              color: C.group(day.groups[g].name),
+                              added: true,
+                            )
+                          else
+                            _ExerciseCard(
+                              prog: prog,
+                              day: day,
+                              g: g,
+                              e: e,
+                              timer: timer,
+                              color: C.group(day.groups[g].name),
+                              canSuperset: !_compactGroup(day.groups[g].name),
+                            ),
                     ],
                     const SizedBox(height: 24),
                     FeelAndNotes(
@@ -1514,12 +1554,117 @@ class _BarButton extends StatelessWidget {
   );
 }
 
+bool _compactGroup(String groupName) {
+  final n = groupName.toLowerCase();
+  return n.startsWith('conditioning') ||
+      n.startsWith('warm') ||
+      n.startsWith('prehab') ||
+      n.startsWith('core');
+}
+
+/// What's at a slot: the programmed exercise (after any swap) or an added superset partner.
+class _Slot {
+  final ProgExercise ex;
+  final String name;
+  final ({String name, SwapScope? scope, String original})?
+  swap; // null for a partner
+  final ({String name, SwapScope scope})? partnerInfo; // set for a partner
+  final List<SetLog> sets;
+  final ({ProgDay day, List<SetLog> sets})? prev;
+  final String key; // for fillGen / autoFilled
+  _Slot._(
+    this.ex,
+    this.name,
+    this.swap,
+    this.partnerInfo,
+    this.sets,
+    this.prev,
+    this.key,
+  );
+
+  bool get isPartner => partnerInfo != null;
+
+  factory _Slot.at(
+    ProgramStore prog,
+    ProgDay day,
+    int g,
+    int e, {
+    bool partner = false,
+  }) {
+    final anchor = day.groups[g].exercises[e];
+    if (partner) {
+      final p = prog.partnerAt(day, g, e)!;
+      return _Slot._(
+        ProgExercise.partnerOf(anchor, p.name),
+        p.name,
+        null,
+        p,
+        prog.partnerSetsFor(day, g, e),
+        prog.previous(p.name, day),
+        '${day.key}.$g.$e.p',
+      );
+    }
+    final cur = prog.exerciseAt(day, g, e);
+    return _Slot._(
+      anchor,
+      cur.name,
+      cur,
+      null,
+      prog.setsFor(day, g, e),
+      prog.previous(cur.name, day),
+      '${day.key}.$g.$e',
+    );
+  }
+
+  double? kgHint(int i) {
+    final p = prev;
+    if (p == null) return null;
+    final ps = p.sets;
+    return (i < ps.length ? ps[i] : ps.last).kg;
+  }
+
+  double? get suggest => _progressionSuggestion(ex, prev?.sets, name: name);
+}
+
+/// After set [i] is edited, copy its weight (and reps, when the target matches)
+/// into later sets that are still empty or were filled this way before.
+void _carry(ProgramStore prog, _Slot slot, int i, {required bool kg}) {
+  final sets = slot.sets;
+  final auto = prog.autoFilled.putIfAbsent(slot.key, () => <String>{});
+  auto.remove('${kg ? 'k' : 'r'}$i');
+  final src = sets[i];
+  for (var j = i + 1; j < sets.length; j++) {
+    final t = sets[j];
+    if (t.done) continue;
+    if (kg) {
+      if (t.kg == null || auto.contains('k$j')) {
+        t.kg = src.kg;
+        src.kg == null ? auto.remove('k$j') : auto.add('k$j');
+      }
+    } else if (slot.ex.targetFor(j) == slot.ex.targetFor(i)) {
+      if (t.reps.isEmpty || auto.contains('r$j')) {
+        t.reps = src.reps;
+        src.reps.isEmpty ? auto.remove('r$j') : auto.add('r$j');
+      }
+    }
+  }
+}
+
 class _ExerciseCard extends StatelessWidget {
   final ProgramStore prog;
   final ProgDay day;
   final int g, e;
   final RestTimer timer;
   final Color color;
+
+  /// Show the added superset partner of this slot instead of the exercise itself.
+  final bool partner;
+
+  /// Inside a superset card: no card chrome and no set rows (the superset card shows rounds).
+  final bool embedded;
+  final String? label; // "A1", "A2" in a superset
+  final String? restOverride;
+  final bool canSuperset;
   const _ExerciseCard({
     required this.prog,
     required this.day,
@@ -1527,58 +1672,31 @@ class _ExerciseCard extends StatelessWidget {
     required this.e,
     required this.timer,
     required this.color,
+    this.partner = false,
+    this.embedded = false,
+    this.label,
+    this.restOverride,
+    this.canSuperset = false,
   });
 
   @override
   Widget build(BuildContext context) {
     final tt = Theme.of(context).textTheme;
-    final ex = day.groups[g].exercises[e];
-    final current = prog.exerciseAt(day, g, e); // the exercise actually being done (after swaps)
-    final sets = prog.setsFor(day, g, e);
-    final prev = prog.previous(current.name, day);
-    final exKey = '${day.key}.$g.$e';
-    double? kgHint(int i) {
-      if (prev == null) return null;
-      final ps = prev.sets;
-      return (i < ps.length ? ps[i] : ps.last).kg;
-    }
-
-    /// After set [i] is edited, copy its weight (and reps, when the target matches)
-    /// into later sets that are still empty or were filled this way before.
-    void carry(int i, {required bool kg}) {
-      final auto = prog.autoFilled.putIfAbsent(exKey, () => <String>{});
-      auto.remove('${kg ? 'k' : 'r'}$i');
-      final src = sets[i];
-      for (var j = i + 1; j < sets.length; j++) {
-        final t = sets[j];
-        if (t.done) continue;
-        if (kg) {
-          if (t.kg == null || auto.contains('k$j')) {
-            t.kg = src.kg;
-            src.kg == null ? auto.remove('k$j') : auto.add('k$j');
-          }
-        } else if (ex.targetFor(j) == ex.targetFor(i)) {
-          if (t.reps.isEmpty || auto.contains('r$j')) {
-            t.reps = src.reps;
-            src.reps.isEmpty ? auto.remove('r$j') : auto.add('r$j');
-          }
-        }
-      }
-    }
-
-    final suggest = _progressionSuggestion(ex, prev?.sets, name: current.name);
+    final slot = _Slot.at(prog, day, g, e, partner: partner);
+    final ex = slot.ex;
+    final swap = slot.swap;
+    final sets = slot.sets;
+    final prev = slot.prev;
+    final exKey = slot.key;
+    final suggest = slot.suggest;
     final showNudge =
         suggest != null &&
         sets.any((s) => s.kg == null) &&
         !sets.any((s) => s.kg != null && s.kg! >= suggest);
-    final rest = ex.restSeconds;
+    final restText = restOverride ?? ex.rest;
+    final rest = parseRest(restText);
     final allDone = sets.every((s) => s.done);
-    final gname = day.groups[g].name.toLowerCase();
-    final compact =
-        gname.startsWith('conditioning') ||
-        gname.startsWith('warm') ||
-        gname.startsWith('prehab') ||
-        gname.startsWith('core');
+    final compact = _compactGroup(day.groups[g].name);
 
     Widget spec(String label, String value, {Widget? trailing}) => Padding(
       padding: const EdgeInsets.only(right: 18, bottom: 8),
@@ -1606,6 +1724,253 @@ class _ExerciseCard extends StatelessWidget {
       ),
     );
 
+    Widget strip(
+      IconData icon,
+      String text,
+      String action,
+      VoidCallback onTap,
+    ) => Container(
+      margin: const EdgeInsets.only(top: 2, bottom: 4, right: 6),
+      padding: const EdgeInsets.fromLTRB(10, 2, 2, 2),
+      decoration: BoxDecoration(
+        color: C.blue.withValues(alpha: 0.16),
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Row(
+        children: [
+          Icon(icon, size: 16, color: C.blue),
+          const SizedBox(width: 6),
+          Expanded(
+            child: Text(text, style: tt.labelMedium?.copyWith(color: C.chalk)),
+          ),
+          TextButton(
+            onPressed: () {
+              onTap();
+              HapticFeedback.selectionClick();
+            },
+            child: Text(action, style: const TextStyle(color: C.blue)),
+          ),
+        ],
+      ),
+    );
+
+    final children = <Widget>[
+      Row(
+        children: [
+          if (label != null)
+            Padding(
+              padding: const EdgeInsets.only(right: 8),
+              child: Text(
+                label!,
+                style: numeral(18, color: C.blue, w: FontWeight.w600),
+              ),
+            ),
+          Expanded(
+            child: Text(
+              slot.name,
+              style: tt.titleMedium?.copyWith(fontSize: 17),
+            ),
+          ),
+          if (allDone && !embedded)
+            const Padding(
+              padding: EdgeInsets.only(right: 2),
+              child: Icon(Icons.check_circle, color: C.green, size: 20),
+            ),
+          if (!slot.isPartner)
+            TextButton.icon(
+              onPressed: () async {
+                final choice = await showSwapSheet(
+                  context,
+                  current: slot.name,
+                  usedBefore: prog.usedSwapNames,
+                  allowSuperset: canSuperset,
+                );
+                if (choice == null) return;
+                if (choice.superset) {
+                  prog.addPartner(
+                    day,
+                    g,
+                    e,
+                    choice.name,
+                    restOfProgram: choice.restOfProgram,
+                  );
+                } else {
+                  prog.swapExercise(
+                    day,
+                    g,
+                    e,
+                    choice.name,
+                    restOfProgram: choice.restOfProgram,
+                  );
+                }
+                HapticFeedback.selectionClick();
+              },
+              style: TextButton.styleFrom(
+                visualDensity: VisualDensity.compact,
+                foregroundColor: C.dust,
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+              ),
+              icon: const Icon(Icons.swap_horiz, size: 18),
+              label: const Text('Swap'),
+            ),
+        ],
+      ),
+      if (swap != null && swap.scope != null)
+        strip(
+          Icons.swap_horiz,
+          'Swapped from ${swap.original}, '
+              '${swap.scope == SwapScope.workout ? 'this workout only' : 'rest of program'}',
+          'Undo',
+          () => prog.undoSwap(day, g, e),
+        ),
+      if (slot.isPartner)
+        strip(
+          Icons.link,
+          'Superset added, '
+              '${slot.partnerInfo!.scope == SwapScope.workout ? 'this workout only' : 'rest of program'}',
+          'Remove',
+          () => prog.removePartner(day, g, e),
+        ),
+      // The program's notes describe the original exercise, so hide them once swapped.
+      if (ex.notes.isNotEmpty && swap?.scope == null)
+        Padding(
+          padding: const EdgeInsets.only(top: 2, right: 6),
+          child: Text(ex.notes, style: tt.bodySmall),
+        ),
+      const SizedBox(height: 10),
+      Wrap(
+        children: [
+          spec('Sets', ex.sets.isEmpty ? '–' : ex.sets),
+          spec('Reps', ex.repsLabel.isEmpty ? 'Your choice' : ex.repsLabel),
+          if (ex.rpe.isNotEmpty) spec('RPE', ex.rpe),
+          if (ex.tempo.isNotEmpty) spec('Tempo', ex.tempo),
+          if (restText.isNotEmpty)
+            GestureDetector(
+              onTap: rest == null ? null : () => timer.start(rest),
+              child: spec(
+                'Rest',
+                restText,
+                trailing: rest == null
+                    ? null
+                    : const Padding(
+                        padding: EdgeInsets.only(left: 4),
+                        child: Icon(
+                          Icons.timer_outlined,
+                          size: 16,
+                          color: C.red,
+                        ),
+                      ),
+              ),
+            ),
+        ],
+      ),
+      if (ex.wuSets.isNotEmpty || ex.wuReps.isNotEmpty)
+        Padding(
+          padding: const EdgeInsets.only(bottom: 6),
+          child: Text(
+            'Warm-up first: ${ex.wuSets.isEmpty ? '' : '${ex.wuSets} × '}${ex.wuReps}',
+            style: tt.bodySmall,
+          ),
+        ),
+      if (prev != null)
+        Container(
+          margin: const EdgeInsets.only(bottom: 8, right: 6),
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+          decoration: BoxDecoration(
+            color: C.steel,
+            borderRadius: BorderRadius.circular(8),
+          ),
+          child: Row(
+            children: [
+              const Icon(Icons.history, size: 15, color: C.dust),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  'Week ${prev.day.week}: ${prev.sets.map((s) => [if (s.kg != null) '${fmtKg(s.kg!)}kg', if (s.reps.isNotEmpty) s.reps].join(' × ')).join(',  ')}',
+                  style: tt.labelMedium,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+            ],
+          ),
+        ),
+      if (showNudge && !compact)
+        Container(
+          margin: const EdgeInsets.only(bottom: 8, right: 6),
+          padding: const EdgeInsets.fromLTRB(10, 4, 4, 4),
+          decoration: BoxDecoration(
+            color: C.green.withValues(alpha: 0.14),
+            borderRadius: BorderRadius.circular(8),
+          ),
+          child: Row(
+            children: [
+              const Icon(Icons.trending_up, size: 16, color: C.green),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  'You hit all your reps last time. Try ${fmtKg(suggest)} kg',
+                  style: tt.labelMedium?.copyWith(color: C.chalk),
+                ),
+              ),
+              TextButton(
+                onPressed: () {
+                  final auto = prog.autoFilled.putIfAbsent(
+                    exKey,
+                    () => <String>{},
+                  );
+                  for (var j = 0; j < sets.length; j++) {
+                    if (sets[j].kg != null) continue;
+                    sets[j].kg = suggest;
+                    if (j > 0)
+                      auto.add('k$j'); // follows set 1 if you change it
+                  }
+                  prog.fillGen[exKey] = (prog.fillGen[exKey] ?? 0) + 1;
+                  HapticFeedback.selectionClick();
+                  prog.save();
+                },
+                child: Text(
+                  'Use ${fmtKg(suggest)} kg',
+                  style: const TextStyle(color: C.green),
+                ),
+              ),
+            ],
+          ),
+        ),
+      if (!embedded && compact)
+        _Rounds(
+          sets: sets,
+          onTap: (i) {
+            sets[i].done = !sets[i].done;
+            if (sets[i].done) {
+              HapticFeedback.lightImpact();
+              if (rest != null) timer.start(rest);
+            }
+            prog.save();
+          },
+        )
+      else if (!embedded)
+        for (var i = 0; i < sets.length; i++)
+          _SetRow(
+            key: ValueKey('$exKey.$i.${prog.fillGen[exKey] ?? 0}'),
+            index: i,
+            log: sets[i],
+            target: ex.targetFor(i),
+            kgHint: slot.kgHint(i),
+            onChanged: prog.save,
+            onEdited: (kg) => _carry(prog, slot, i, kg: kg),
+            restSeconds: rest,
+            restText: restText,
+            onDone: () {
+              if (rest != null) timer.start(rest);
+            },
+          ),
+    ];
+
+    final column = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: children,
+    );
+    if (embedded) return column;
     return Container(
       margin: const EdgeInsets.only(bottom: 10),
       decoration: BoxDecoration(
@@ -1616,209 +1981,256 @@ class _ExerciseCard extends StatelessWidget {
         ),
       ),
       padding: const EdgeInsets.fromLTRB(14, 12, 8, 10),
+      child: column,
+    );
+  }
+}
+
+/// A superset or circuit in one card: each exercise's details, then rounds where
+/// one tick covers a set of every exercise and starts one rest.
+class _SupersetCard extends StatefulWidget {
+  final ProgramStore prog;
+  final ProgDay day;
+  final int g;
+  final List<(int, bool)> members; // (exercise index, is added partner)
+  final RestTimer timer;
+  final Color color;
+  final bool added; // a superset the user added (vs one from the program)
+  const _SupersetCard({
+    super.key,
+    required this.prog,
+    required this.day,
+    required this.g,
+    required this.members,
+    required this.timer,
+    required this.color,
+    this.added = false,
+  });
+  @override
+  State<_SupersetCard> createState() => _SupersetCardState();
+}
+
+class _SupersetCardState extends State<_SupersetCard> {
+  int? _flashRound;
+  Timer? _flashTimer;
+
+  @override
+  void dispose() {
+    _flashTimer?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final tt = Theme.of(context).textTheme;
+    final prog = widget.prog;
+    final day = widget.day;
+    final g = widget.g;
+    final slots = [
+      for (final (e, p) in widget.members)
+        _Slot.at(prog, day, g, e, partner: p),
+    ];
+    final rounds = slots
+        .map((s) => s.sets.length)
+        .reduce((a, b) => a > b ? a : b);
+    // Rest after a round: the last exercise's rest ("90s, then repeat the superset").
+    int? rest;
+    for (final s in slots.reversed) {
+      rest = s.ex.restSeconds;
+      if (rest != null) break;
+    }
+    final allDone = slots.every((s) => s.sets.every((x) => x.done));
+    final letter = widget.added
+        ? 'A'
+        : (RegExp(r'\b([A-Z])$').firstMatch(day.groups[g].name)?.group(1) ??
+              'A');
+    final restLabel = rest == null
+        ? null
+        : '${rest ~/ 60}:${(rest % 60).toString().padLeft(2, '0')}';
+
+    bool roundDone(int r) =>
+        slots.every((s) => r >= s.sets.length || s.sets[r].done);
+
+    void toggle(int r) {
+      final done = !roundDone(r);
+      for (final s in slots) {
+        if (r >= s.sets.length) continue;
+        final log = s.sets[r];
+        log.done = done;
+        if (!done) continue;
+        final target = s.ex.targetFor(r);
+        if (log.reps.isEmpty && target.length <= 12) {
+          log.reps = target;
+          _carry(prog, s, r, kg: false);
+        }
+        final hint = s.kgHint(r);
+        if (log.kg == null && hint != null) {
+          log.kg = hint;
+          _carry(prog, s, r, kg: true);
+        }
+      }
+      if (done) {
+        HapticFeedback.lightImpact();
+        if (rest != null) widget.timer.start(rest);
+        _flashTimer?.cancel();
+        setState(() => _flashRound = r);
+        _flashTimer = Timer(const Duration(milliseconds: 2800), () {
+          if (mounted) setState(() => _flashRound = null);
+        });
+      }
+      prog.save();
+    }
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 10),
+      decoration: BoxDecoration(
+        color: C.mat,
+        borderRadius: BorderRadius.circular(16),
+        border: Border(
+          left: BorderSide(color: allDone ? C.green : C.blue, width: 4),
+        ),
+      ),
+      padding: const EdgeInsets.fromLTRB(14, 12, 8, 10),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
+              const Icon(Icons.link, size: 16, color: C.blue),
+              const SizedBox(width: 6),
               Expanded(
                 child: Text(
-                  current.name,
-                  style: tt.titleMedium?.copyWith(fontSize: 17),
+                  'Back to back, one tick per round${restLabel == null ? '' : ', then rest $restLabel'}',
+                  style: tt.labelMedium?.copyWith(color: C.blue),
                 ),
               ),
               if (allDone)
-                const Padding(
-                  padding: EdgeInsets.only(right: 2),
-                  child: Icon(Icons.check_circle, color: C.green, size: 20),
-                ),
-              TextButton.icon(
-                onPressed: () async {
-                  final choice = await showSwapSheet(
-                    context,
-                    current: current.name,
-                    usedBefore: prog.usedSwapNames,
-                  );
-                  if (choice == null) return;
-                  prog.swapExercise(day, g, e, choice.name, restOfProgram: choice.restOfProgram);
-                  HapticFeedback.selectionClick();
-                },
-                style: TextButton.styleFrom(
-                  visualDensity: VisualDensity.compact,
-                  foregroundColor: C.dust,
-                  padding: const EdgeInsets.symmetric(horizontal: 8),
-                ),
-                icon: const Icon(Icons.swap_horiz, size: 18),
-                label: const Text('Swap'),
-              ),
+                const Icon(Icons.check_circle, color: C.green, size: 20),
+              const SizedBox(width: 6),
             ],
           ),
-          if (current.scope != null)
-            Container(
-              margin: const EdgeInsets.only(top: 2, bottom: 4, right: 6),
-              padding: const EdgeInsets.fromLTRB(10, 2, 2, 2),
-              decoration: BoxDecoration(
-                color: C.blue.withValues(alpha: 0.16),
-                borderRadius: BorderRadius.circular(8),
-              ),
+          const SizedBox(height: 8),
+          for (var k = 0; k < slots.length; k++) ...[
+            if (k > 0) const Divider(height: 18, color: C.steel),
+            _ExerciseCard(
+              prog: prog,
+              day: day,
+              g: g,
+              e: widget.members[k].$1,
+              partner: widget.members[k].$2,
+              timer: widget.timer,
+              color: widget.color,
+              embedded: true,
+              label: '$letter${k + 1}',
+              // An added superset: go straight from the first exercise to the second.
+              restOverride: widget.added && k == 0
+                  ? 'None, go straight to ${slots[1].name}'
+                  : null,
+              canSuperset: false,
+            ),
+          ],
+          const Divider(height: 18, color: C.steel),
+          for (var r = 0; r < rounds; r++) ...[
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 4),
               child: Row(
                 children: [
-                  const Icon(Icons.swap_horiz, size: 16, color: C.blue),
-                  const SizedBox(width: 6),
-                  Expanded(
+                  SizedBox(
+                    width: 26,
                     child: Text(
-                      'Swapped from ${current.original}, '
-                      '${current.scope == SwapScope.workout ? 'this workout only' : 'rest of program'}',
-                      style: tt.labelMedium?.copyWith(color: C.chalk),
+                      '${r + 1}',
+                      style: numeral(
+                        22,
+                        color: roundDone(r) ? C.green : C.dust,
+                        w: FontWeight.w600,
+                      ),
                     ),
                   ),
-                  TextButton(
-                    onPressed: () {
-                      prog.undoSwap(day, g, e);
-                      HapticFeedback.selectionClick();
-                    },
-                    child: const Text('Undo', style: TextStyle(color: C.blue)),
-                  ),
-                ],
-              ),
-            ),
-          // The program's notes describe the original exercise, so hide them once swapped.
-          if (ex.notes.isNotEmpty && current.scope == null)
-            Padding(
-              padding: const EdgeInsets.only(top: 2, right: 6),
-              child: Text(ex.notes, style: tt.bodySmall),
-            ),
-          const SizedBox(height: 10),
-          Wrap(
-            children: [
-              spec('Sets', ex.sets.isEmpty ? '–' : ex.sets),
-              spec('Reps', ex.repsLabel.isEmpty ? 'Your choice' : ex.repsLabel),
-              if (ex.rpe.isNotEmpty) spec('RPE', ex.rpe),
-              if (ex.tempo.isNotEmpty) spec('Tempo', ex.tempo),
-              if (ex.rest.isNotEmpty)
-                GestureDetector(
-                  onTap: rest == null ? null : () => timer.start(rest),
-                  child: spec(
-                    'Rest',
-                    ex.rest,
-                    trailing: rest == null
-                        ? null
-                        : const Padding(
-                            padding: EdgeInsets.only(left: 4),
-                            child: Icon(
-                              Icons.timer_outlined,
-                              size: 16,
-                              color: C.red,
+                  Expanded(
+                    child: Column(
+                      children: [
+                        for (var k = 0; k < slots.length; k++)
+                          if (r < slots[k].sets.length)
+                            _SetRow(
+                              key: ValueKey(
+                                '${slots[k].key}.$r.${prog.fillGen[slots[k].key] ?? 0}',
+                              ),
+                              index: r,
+                              lead: '$letter${k + 1}',
+                              showTick: false,
+                              log: slots[k].sets[r],
+                              target: slots[k].ex.targetFor(r),
+                              kgHint: slots[k].kgHint(r),
+                              onChanged: prog.save,
+                              onEdited: (kg) =>
+                                  _carry(prog, slots[k], r, kg: kg),
+                              onDone: () {},
                             ),
-                          ),
+                      ],
+                    ),
                   ),
+                  const SizedBox(width: 8),
+                  _TickButton(
+                    done: roundDone(r),
+                    label: 'Round ${r + 1} done',
+                    onTap: () => toggle(r),
+                  ),
+                ],
+              ),
+            ),
+            if (_flashRound == r && rest != null)
+              Padding(
+                padding: const EdgeInsets.only(left: 26, bottom: 4),
+                child: Text(
+                  'Rest $restLabel started',
+                  style: tt.labelMedium?.copyWith(color: C.red),
                 ),
-            ],
-          ),
-          if (ex.wuSets.isNotEmpty || ex.wuReps.isNotEmpty)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 6),
-              child: Text(
-                'Warm-up first: ${ex.wuSets.isEmpty ? '' : '${ex.wuSets} × '}${ex.wuReps}',
-                style: tt.bodySmall,
               ),
-            ),
-          if (prev != null)
-            Container(
-              margin: const EdgeInsets.only(bottom: 8, right: 6),
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-              decoration: BoxDecoration(
-                color: C.steel,
-                borderRadius: BorderRadius.circular(8),
-              ),
-              child: Row(
-                children: [
-                  const Icon(Icons.history, size: 15, color: C.dust),
-                  const SizedBox(width: 6),
-                  Expanded(
-                    child: Text(
-                      'Week ${prev.day.week}: ${prev.sets.map((s) => [if (s.kg != null) '${fmtKg(s.kg!)}kg', if (s.reps.isNotEmpty) s.reps].join(' × ')).join(',  ')}',
-                      style: tt.labelMedium,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          if (showNudge && !compact)
-            Container(
-              margin: const EdgeInsets.only(bottom: 8, right: 6),
-              padding: const EdgeInsets.fromLTRB(10, 4, 4, 4),
-              decoration: BoxDecoration(
-                color: C.green.withValues(alpha: 0.14),
-                borderRadius: BorderRadius.circular(8),
-              ),
-              child: Row(
-                children: [
-                  const Icon(Icons.trending_up, size: 16, color: C.green),
-                  const SizedBox(width: 6),
-                  Expanded(
-                    child: Text(
-                      'You hit all your reps last time. Try ${fmtKg(suggest)} kg',
-                      style: tt.labelMedium?.copyWith(color: C.chalk),
-                    ),
-                  ),
-                  TextButton(
-                    onPressed: () {
-                      final auto = prog.autoFilled.putIfAbsent(exKey, () => <String>{});
-                      for (var j = 0; j < sets.length; j++) {
-                        if (sets[j].kg != null) continue;
-                        sets[j].kg = suggest;
-                        if (j > 0) auto.add('k$j'); // follows set 1 if you change it
-                      }
-                      prog.fillGen[exKey] = (prog.fillGen[exKey] ?? 0) + 1;
-                      HapticFeedback.selectionClick();
-                      prog.save();
-                    },
-                    child: Text(
-                      'Use ${fmtKg(suggest)} kg',
-                      style: const TextStyle(color: C.green),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          if (compact)
-            _Rounds(
-              sets: sets,
-              onTap: (i) {
-                sets[i].done = !sets[i].done;
-                if (sets[i].done) {
-                  HapticFeedback.lightImpact();
-                  if (rest != null) timer.start(rest);
-                }
-                prog.save();
-              },
-            )
-          else
-            for (var i = 0; i < sets.length; i++)
-              _SetRow(
-                key: ValueKey('$exKey.$i.${prog.fillGen[exKey] ?? 0}'),
-                index: i,
-                log: sets[i],
-                target: ex.targetFor(i),
-                kgHint: kgHint(i),
-                onChanged: prog.save,
-                onEdited: (kg) => carry(i, kg: kg),
-                restSeconds: rest,
-                restText: ex.rest,
-                onDone: () {
-                  if (rest != null) timer.start(rest);
-                },
-              ),
+          ],
         ],
       ),
     );
   }
 }
 
+class _TickButton extends StatelessWidget {
+  final bool done;
+  final String label;
+  final VoidCallback onTap;
+  const _TickButton({
+    required this.done,
+    required this.label,
+    required this.onTap,
+  });
+  @override
+  Widget build(BuildContext context) => Semantics(
+    button: true,
+    checked: done,
+    label: label,
+    child: InkResponse(
+      onTap: onTap,
+      radius: 26,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 160),
+        width: 44,
+        height: 44,
+        decoration: BoxDecoration(
+          color: done ? C.green : Colors.transparent,
+          shape: BoxShape.circle,
+          border: Border.all(color: done ? C.green : C.rim, width: 2),
+        ),
+        child: Icon(Icons.check, color: done ? Colors.white : C.dust),
+      ),
+    ),
+  );
+}
+
 /// If every set last time reached the top of the rep target, suggest a small jump in weight.
-double? _progressionSuggestion(ProgExercise ex, List<SetLog>? prev, {String? name}) {
+double? _progressionSuggestion(
+  ProgExercise ex,
+  List<SetLog>? prev, {
+  String? name,
+}) {
   if (prev == null || prev.isEmpty || prev.length < ex.setCount) return null;
   double best = 0;
   for (var j = 0; j < prev.length; j++) {
@@ -1852,8 +2264,12 @@ class _SetRow extends StatefulWidget {
   final String restText;
   final VoidCallback onChanged, onDone;
   final void Function(bool kg)? onEdited; // a field was edited by the user
+  final bool showTick; // false in a superset round (one tick for the round)
+  final String? lead; // shown instead of the set number ("A1")
   const _SetRow({
     this.onEdited,
+    this.showTick = true,
+    this.lead,
     super.key,
     required this.index,
     required this.log,
@@ -1953,14 +2369,16 @@ class _SetRowState extends State<_SetRow> {
       child: Row(
         children: [
           SizedBox(
-            width: 30,
+            width: widget.lead == null ? 30 : 28,
             child: Text(
-              '${widget.index + 1}',
-              style: numeral(
-                20,
-                color: log.done ? C.green : C.dust,
-                w: FontWeight.w600,
-              ),
+              widget.lead ?? '${widget.index + 1}',
+              style: widget.lead == null
+                  ? numeral(
+                      20,
+                      color: log.done ? C.green : C.dust,
+                      w: FontWeight.w600,
+                    )
+                  : numeral(15, color: C.blue, w: FontWeight.w600),
             ),
           ),
           SizedBox(
@@ -2013,34 +2431,35 @@ class _SetRowState extends State<_SetRow> {
               },
             ),
           ),
-          const SizedBox(width: 8),
-          Semantics(
-            button: true,
-            checked: log.done,
-            label: 'Set ${widget.index + 1} done',
-            child: InkResponse(
-              onTap: _toggle,
-              radius: 26,
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 160),
-                width: 44,
-                height: 44,
-                decoration: BoxDecoration(
-                  color: log.done ? C.green : Colors.transparent,
-                  shape: BoxShape.circle,
-                  border: Border.all(
-                    color: log.done ? C.green : C.rim,
-                    width: 2,
+          if (widget.showTick) const SizedBox(width: 8),
+          if (widget.showTick)
+            Semantics(
+              button: true,
+              checked: log.done,
+              label: 'Set ${widget.index + 1} done',
+              child: InkResponse(
+                onTap: _toggle,
+                radius: 26,
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 160),
+                  width: 44,
+                  height: 44,
+                  decoration: BoxDecoration(
+                    color: log.done ? C.green : Colors.transparent,
+                    shape: BoxShape.circle,
+                    border: Border.all(
+                      color: log.done ? C.green : C.rim,
+                      width: 2,
+                    ),
                   ),
-                ),
-                child: Icon(
-                  Icons.check,
-                  color: log.done ? Colors.white : C.dust,
-                  size: 22,
+                  child: Icon(
+                    Icons.check,
+                    color: log.done ? Colors.white : C.dust,
+                    size: 22,
+                  ),
                 ),
               ),
             ),
-          ),
         ],
       ),
     );
