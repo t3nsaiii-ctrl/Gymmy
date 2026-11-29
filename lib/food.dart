@@ -395,9 +395,19 @@ class FoodLookupException implements Exception {
 class OpenFoodFacts {
   static http.Client client = http.Client();
   static const _headers = {'User-Agent': 'Gymmy/2.7 (https://github.com/t3nsaiii-ctrl/Gymmy)'};
-  static const _fields = 'code,product_name,product_name_en,brands,nutriments,serving_quantity,countries_tags';
+  static const _fields = 'code,product_name,product_name_en,brands,nutriments,serving_quantity,countries,countries_tags';
   static final Map<String, List<Food>> _cache = {};
   static final List<DateTime> _legacyCalls = [];
+  static final List<DateTime> _productCalls = [];
+
+  static bool _australian(Map p) {
+    for (final k in ['countries', 'countries_tags']) {
+      final v = p[k];
+      if (v is List && v.contains('en:australia')) return true;
+      if (v is String && v.toLowerCase().contains('australia')) return true;
+    }
+    return false;
+  }
 
   /// Look up a barcode. Returns null if Open Food Facts doesn't know it or has no nutrition for it.
   static Future<Food?> barcode(String code) async {
@@ -441,17 +451,37 @@ class OpenFoodFacts {
     final j = await _get(uri, timeout: 10);
     final hits = j['hits'];
     if (hits is! List) return [];
-    final au = <Food>[], rest = <Food>[];
-    final seen = <String>{};
-    for (final h in hits) {
-      if (h is! Map) continue;
-      final p = Map<String, dynamic>.from(h);
-      final f = parse(p);
-      if (f == null || !seen.add(f.id)) continue;
-      final countries = p['countries_tags'];
-      (countries is List && countries.contains('en:australia') ? au : rest).add(f);
+    // Australian products first, then by relevance.
+    final products = [
+      for (final h in hits)
+        if (h is Map) Map<String, dynamic>.from(h),
+    ];
+    final ordered = [...products.where(_australian), ...products.where((p) => !_australian(p))];
+    // Search often leaves out nutrition. Fill the top results in from their barcodes
+    // (product lookups have a much higher limit than searches).
+    final missing = <String>[];
+    for (final p in ordered) {
+      if (parse(p) == null && p['code'] != null && missing.length < 12) missing.add(p['code'].toString());
     }
-    return [...au, ...rest];
+    final filled = <String, Food>{};
+    if (missing.isNotEmpty) {
+      final now = DateTime.now();
+      _productCalls.removeWhere((t) => now.difference(t).inSeconds >= 60);
+      final allowed = missing.take((90 - _productCalls.length).clamp(0, 12)).toList();
+      _productCalls.addAll(allowed.map((_) => now));
+      final got = await Future.wait(allowed.map((c) => barcode(c).catchError((_) => null)));
+      for (var i = 0; i < allowed.length; i++) {
+        final f = got[i];
+        if (f != null) filled[allowed[i]] = f;
+      }
+    }
+    final out = <Food>[];
+    final seen = <String>{};
+    for (final p in ordered) {
+      final f = parse(p) ?? filled[p['code']?.toString()];
+      if (f != null && seen.add(f.id)) out.add(f);
+    }
+    return out;
   }
 
   static Future<List<Food>> _legacy(String q, String host) async {
@@ -539,7 +569,12 @@ class OpenFoodFacts {
     final name = en.isNotEmpty ? en : text(p['product_name']);
     if (name.isEmpty) return null;
     final brandsRaw = p['brands'];
-    final brand = (brandsRaw is List ? brandsRaw.join(', ') : (brandsRaw as String? ?? '')).split(',').first.trim();
+    // Brands can come as "Dare, Lion" or ["xx:Starbucks"]; keep the first, without a language prefix.
+    final brand = (brandsRaw is List ? brandsRaw.join(', ') : (brandsRaw as String? ?? ''))
+        .split(',')
+        .first
+        .trim()
+        .replaceFirst(RegExp(r'^[a-z]{2}:'), '');
     final bc = (code ?? p['code']?.toString() ?? '').trim();
     final sq = p['serving_quantity'];
     final serving = sq is num ? sq.toDouble() : (sq is String ? double.tryParse(sq) : null);
