@@ -1220,7 +1220,7 @@ class ProgramDayPage extends StatelessWidget {
       ),
       body: Column(
         children: [
-          _MiniTimer(timer: timer),
+          MiniRestBar(timer: timer),
           Expanded(
             child: ListenableBuilder(
               listenable: prog,
@@ -1335,9 +1335,13 @@ class _GroupHeader extends StatelessWidget {
 
 /// Rest timer bar pinned to the bottom of a workout, always in view.
 /// Slides up and turns red when a rest starts, green when it ends.
-class _MiniTimer extends StatelessWidget {
+/// Rest bar: counting down, "rest over", or (when [showIdle]) quick-start chips.
+/// Shown in the workout and, without the idle row, on the main tabs so rest
+/// keeps showing after you go back.
+class MiniRestBar extends StatelessWidget {
   final RestTimer timer;
-  const _MiniTimer({required this.timer});
+  final bool showIdle;
+  const MiniRestBar({super.key, required this.timer, this.showIdle = true});
 
   @override
   Widget build(BuildContext context) {
@@ -1430,6 +1434,8 @@ class _MiniTimer extends StatelessWidget {
               ),
             ),
           );
+        } else if (!showIdle) {
+          child = const SizedBox(width: double.infinity);
         } else {
           child = Container(
             key: const ValueKey('idle'),

@@ -98,7 +98,17 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
       PhotosPage(store: widget.store, prog: widget.prog),
     ];
     return Scaffold(
-      body: SafeArea(bottom: false, child: IndexedStack(index: _tab, children: pages)),
+      body: SafeArea(
+        bottom: false,
+        child: Column(
+          children: [
+            // Rest keeps counting after leaving a workout; show it on every tab
+            // (the Free log tab has its own timer card).
+            if (_tab != 1) MiniRestBar(timer: _timer, showIdle: false),
+            Expanded(child: IndexedStack(index: _tab, children: pages)),
+          ],
+        ),
+      ),
       bottomNavigationBar: NavigationBar(
         selectedIndex: _tab,
         onDestinationSelected: (i) => setState(() => _tab = i),
