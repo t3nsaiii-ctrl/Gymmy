@@ -1,0 +1,554 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:math' as math;
+
+import 'package:flutter/foundation.dart';
+import 'package:http/http.dart' as http;
+import 'package:shared_preferences/shared_preferences.dart';
+
+/// Nutrition per 100 g (or a whole recipe / one serving, depending on use).
+class Macros {
+  final double kcal, protein, carbs, fat;
+  const Macros(this.kcal, this.protein, this.carbs, this.fat);
+  static const zero = Macros(0, 0, 0, 0);
+  Macros operator +(Macros o) => Macros(kcal + o.kcal, protein + o.protein, carbs + o.carbs, fat + o.fat);
+  Macros operator *(double k) => Macros(kcal * k, protein * k, carbs * k, fat * k);
+  List toJson() => [_r(kcal), _r(protein), _r(carbs), _r(fat)];
+  factory Macros.fromJson(List j) =>
+      Macros((j[0] as num).toDouble(), (j[1] as num).toDouble(), (j[2] as num).toDouble(), (j[3] as num).toDouble());
+  static double _r(double v) => (v * 10).roundToDouble() / 10;
+}
+
+/// A food with nutrition per 100 g. [servingG] is the label's serving size, if known.
+class Food {
+  final String id; // "off:<barcode>", "gen:<slug>", "custom:<time>"
+  final String name;
+  final String brand;
+  final String? barcode;
+  final Macros per100;
+  final double? servingG;
+  const Food({
+    required this.id,
+    required this.name,
+    this.brand = '',
+    this.barcode,
+    required this.per100,
+    this.servingG,
+  });
+
+  String get label => brand.isEmpty ? name : '$name, $brand';
+  bool get isGeneric => id.startsWith('gen:');
+  Macros forGrams(double g) => per100 * (g / 100);
+
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'n': name,
+    if (brand.isNotEmpty) 'b': brand,
+    if (barcode != null) 'bc': barcode,
+    'm': per100.toJson(),
+    if (servingG != null) 's': servingG,
+  };
+  factory Food.fromJson(Map<String, dynamic> j) => Food(
+    id: j['id'] as String,
+    name: j['n'] as String,
+    brand: j['b'] as String? ?? '',
+    barcode: j['bc'] as String?,
+    per100: Macros.fromJson(j['m'] as List),
+    servingG: (j['s'] as num?)?.toDouble(),
+  );
+}
+
+class Ingredient {
+  final Food food;
+  double grams;
+  Ingredient(this.food, this.grams);
+  Macros get macros => food.forGrams(grams);
+  Map<String, dynamic> toJson() => {'f': food.toJson(), 'g': grams};
+  factory Ingredient.fromJson(Map<String, dynamic> j) =>
+      Ingredient(Food.fromJson(j['f'] as Map<String, dynamic>), (j['g'] as num).toDouble());
+}
+
+/// A recipe made of ingredients by weight, split into [servings] portions.
+class Recipe {
+  final String id;
+  String name;
+  double servings;
+  List<Ingredient> ingredients;
+  Recipe({required this.id, required this.name, this.servings = 1, List<Ingredient>? ingredients})
+    : ingredients = ingredients ?? [];
+
+  Macros get total => ingredients.fold(Macros.zero, (a, i) => a + i.macros);
+  Macros get perServing => total * (1 / (servings <= 0 ? 1 : servings));
+  double get totalGrams => ingredients.fold(0.0, (a, i) => a + i.grams);
+
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'n': name,
+    'sv': servings,
+    'i': ingredients.map((i) => i.toJson()).toList(),
+  };
+  factory Recipe.fromJson(Map<String, dynamic> j) => Recipe(
+    id: j['id'] as String,
+    name: j['n'] as String,
+    servings: (j['sv'] as num).toDouble(),
+    ingredients: (j['i'] as List).map((e) => Ingredient.fromJson(e as Map<String, dynamic>)).toList(),
+  );
+}
+
+const meals = ['Breakfast', 'Lunch', 'Dinner', 'Snacks'];
+
+/// One thing eaten. Totals are stored so later edits to a food or recipe don't change history.
+class FoodEntry {
+  final String id;
+  int meal;
+  String name;
+  String? ref; // food id or "recipe:<id>"; null for quick add
+  double amount; // grams, or servings when [servings] is true
+  bool servings;
+  Macros macros;
+  FoodEntry({
+    required this.id,
+    required this.meal,
+    required this.name,
+    this.ref,
+    required this.amount,
+    this.servings = false,
+    required this.macros,
+  });
+
+  String get amountLabel {
+    if (ref == null) return 'Quick add';
+    final a = amount == amount.roundToDouble() ? amount.toStringAsFixed(0) : amount.toStringAsFixed(1);
+    return servings ? '$a serving${amount == 1 ? '' : 's'}' : '$a g';
+  }
+
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'ml': meal,
+    'n': name,
+    if (ref != null) 'r': ref,
+    'a': amount,
+    if (servings) 'sv': true,
+    'm': macros.toJson(),
+  };
+  factory FoodEntry.fromJson(Map<String, dynamic> j) => FoodEntry(
+    id: j['id'] as String,
+    meal: j['ml'] as int,
+    name: j['n'] as String,
+    ref: j['r'] as String?,
+    amount: (j['a'] as num).toDouble(),
+    servings: j['sv'] == true,
+    macros: Macros.fromJson(j['m'] as List),
+  );
+}
+
+class FoodTargets {
+  double kcal, protein, carbs, fat;
+  double trainingExtra; // extra kcal on training days
+  FoodTargets({this.kcal = 2200, this.protein = 150, this.carbs = 220, this.fat = 70, this.trainingExtra = 0});
+  Map<String, dynamic> toJson() => {'k': kcal, 'p': protein, 'c': carbs, 'f': fat, 't': trainingExtra};
+  factory FoodTargets.fromJson(Map<String, dynamic> j) => FoodTargets(
+    kcal: (j['k'] as num).toDouble(),
+    protein: (j['p'] as num).toDouble(),
+    carbs: (j['c'] as num).toDouble(),
+    fat: (j['f'] as num).toDouble(),
+    trainingExtra: (j['t'] as num? ?? 0).toDouble(),
+  );
+}
+
+/// Food log, saved foods, recipes and targets. Stored in shared preferences
+/// (keys `foodLog`, `foods`, `recipes`, `foodTargets`, `foodSetUp`) so backups include them.
+class FoodStore extends ChangeNotifier {
+  SharedPreferences? _p;
+  Map<String, List<FoodEntry>> log = {}; // day key -> entries
+  List<Food> saved = []; // foods you've used or created, most recent first
+  List<Recipe> recipes = [];
+  FoodTargets targets = FoodTargets();
+  bool targetsSet = false;
+
+  static const keys = ['foodLog', 'foods', 'recipes', 'foodTargets', 'foodSetUp'];
+
+  Future<void> load(SharedPreferences p) async {
+    _p = p;
+    read();
+  }
+
+  void read() {
+    final p = _p;
+    if (p == null) return;
+    log = {};
+    final l = p.getString('foodLog');
+    if (l != null) {
+      log = (jsonDecode(l) as Map<String, dynamic>).map(
+        (k, v) => MapEntry(k, (v as List).map((e) => FoodEntry.fromJson(e as Map<String, dynamic>)).toList()),
+      );
+    }
+    final f = p.getString('foods');
+    saved = f == null ? [] : (jsonDecode(f) as List).map((e) => Food.fromJson(e as Map<String, dynamic>)).toList();
+    final r = p.getString('recipes');
+    recipes = r == null ? [] : (jsonDecode(r) as List).map((e) => Recipe.fromJson(e as Map<String, dynamic>)).toList();
+    final t = p.getString('foodTargets');
+    targets = t == null ? FoodTargets() : FoodTargets.fromJson(jsonDecode(t) as Map<String, dynamic>);
+    targetsSet = p.getBool('foodSetUp') ?? false;
+    notifyListeners();
+  }
+
+  void _saveLog() {
+    log.removeWhere((k, v) => v.isEmpty);
+    _p?.setString('foodLog', jsonEncode(log.map((k, v) => MapEntry(k, v.map((e) => e.toJson()).toList()))));
+  }
+
+  void _saveFoods() => _p?.setString('foods', jsonEncode(saved.map((f) => f.toJson()).toList()));
+  void _saveRecipes() => _p?.setString('recipes', jsonEncode(recipes.map((r) => r.toJson()).toList()));
+
+  static String newId() => DateTime.now().microsecondsSinceEpoch.toRadixString(36);
+
+  // ---------- Log ----------
+  List<FoodEntry> entriesFor(String day) => log[day] ?? const [];
+  Macros totalFor(String day) => entriesFor(day).fold(Macros.zero, (a, e) => a + e.macros);
+
+  void addEntry(String day, FoodEntry e) {
+    log.putIfAbsent(day, () => []).add(e);
+    _saveLog();
+    notifyListeners();
+  }
+
+  void updateEntry() {
+    _saveLog();
+    notifyListeners();
+  }
+
+  void removeEntry(String day, FoodEntry e) {
+    log[day]?.remove(e);
+    _saveLog();
+    notifyListeners();
+  }
+
+  /// Log [grams] of [food] and keep it in your saved foods (moved to the front).
+  void logFood(String day, int meal, Food food, double grams) {
+    remember(food);
+    addEntry(
+      day,
+      FoodEntry(id: newId(), meal: meal, name: food.label, ref: food.id, amount: grams, macros: food.forGrams(grams)),
+    );
+  }
+
+  void logRecipe(String day, int meal, Recipe r, double servings) {
+    addEntry(
+      day,
+      FoodEntry(
+        id: newId(),
+        meal: meal,
+        name: r.name,
+        ref: 'recipe:${r.id}',
+        amount: servings,
+        servings: true,
+        macros: r.perServing * servings,
+      ),
+    );
+  }
+
+  void quickAdd(String day, int meal, String name, Macros m) =>
+      addEntry(day, FoodEntry(id: newId(), meal: meal, name: name.trim().isEmpty ? 'Quick add' : name.trim(), amount: 0, macros: m));
+
+  // ---------- Saved foods ----------
+  void remember(Food f) {
+    saved.removeWhere((x) => x.id == f.id);
+    saved.insert(0, f);
+    if (saved.length > 300) saved.removeRange(300, saved.length);
+    _saveFoods();
+  }
+
+  void forget(Food f) {
+    saved.removeWhere((x) => x.id == f.id);
+    _saveFoods();
+    notifyListeners();
+  }
+
+  Food? foodById(String id) {
+    for (final f in saved) {
+      if (f.id == id) return f;
+    }
+    for (final f in genericFoods) {
+      if (f.id == id) return f;
+    }
+    return null;
+  }
+
+  Recipe? recipeById(String id) {
+    for (final r in recipes) {
+      if (r.id == id) return r;
+    }
+    return null;
+  }
+
+  /// The amount last logged for a food or recipe (grams or servings).
+  double? lastAmount(String ref) {
+    final days = log.keys.toList()..sort();
+    for (final d in days.reversed) {
+      for (final e in log[d]!.reversed) {
+        if (e.ref == ref) return e.amount;
+      }
+    }
+    return null;
+  }
+
+  /// Most-used foods and recipes lately, for one-tap chips.
+  List<String> frequentRefs({int max = 6}) {
+    final counts = <String, double>{};
+    final days = log.keys.toList()..sort();
+    final recent = days.length > 30 ? days.sublist(days.length - 30) : days;
+    for (var i = 0; i < recent.length; i++) {
+      for (final e in log[recent[i]]!) {
+        if (e.ref == null) continue;
+        counts[e.ref!] = (counts[e.ref!] ?? 0) + 1 + i / recent.length; // favour recent days
+      }
+    }
+    final refs = counts.keys.where((r) => r.startsWith('recipe:') ? recipeById(r.substring(7)) != null : foodById(r) != null).toList()
+      ..sort((a, b) => counts[b]!.compareTo(counts[a]!));
+    return refs.take(max).toList();
+  }
+
+  // ---------- Recipes ----------
+  void saveRecipe(Recipe r) {
+    final i = recipes.indexWhere((x) => x.id == r.id);
+    if (i < 0) {
+      recipes.insert(0, r);
+    } else {
+      recipes[i] = r;
+    }
+    _saveRecipes();
+    notifyListeners();
+  }
+
+  void deleteRecipe(Recipe r) {
+    recipes.removeWhere((x) => x.id == r.id);
+    _saveRecipes();
+    notifyListeners();
+  }
+
+  // ---------- Targets ----------
+  void setTargets(FoodTargets t) {
+    targets = t;
+    targetsSet = true;
+    _p?.setString('foodTargets', jsonEncode(t.toJson()));
+    _p?.setBool('foodSetUp', true);
+    notifyListeners();
+  }
+
+  /// Estimated maintenance calories from what you ate and how your weight moved
+  /// over the last 3 weeks. Needs at least 10 logged days and 6 weigh-ins over 10+ days.
+  int? maintenance(Map<String, double> weights, {DateTime? today}) {
+    final now = today ?? DateTime.now();
+    final start = DateTime(now.year, now.month, now.day).subtract(const Duration(days: 21));
+    final eaten = <double>[];
+    for (var i = 1; i <= 21; i++) {
+      final d = start.add(Duration(days: i - 1));
+      final k = _key(d);
+      final t = totalFor(k).kcal;
+      if (t > 300) eaten.add(t); // ignore days barely logged
+    }
+    final pts = <(double, double)>[];
+    weights.forEach((k, v) {
+      final d = DateTime.tryParse(k);
+      if (d == null || d.isBefore(start) || d.isAfter(now)) return;
+      pts.add((d.difference(start).inDays.toDouble(), v));
+    });
+    if (eaten.length < 10 || pts.length < 6) return null;
+    final xs = pts.map((p) => p.$1);
+    if (xs.reduce(math.max) - xs.reduce(math.min) < 10) return null;
+    // least-squares slope, kg per day
+    final n = pts.length;
+    final mx = pts.fold(0.0, (a, p) => a + p.$1) / n;
+    final my = pts.fold(0.0, (a, p) => a + p.$2) / n;
+    var sxy = 0.0, sxx = 0.0;
+    for (final p in pts) {
+      sxy += (p.$1 - mx) * (p.$2 - my);
+      sxx += (p.$1 - mx) * (p.$1 - mx);
+    }
+    final slope = sxx == 0 ? 0 : sxy / sxx;
+    final avg = eaten.reduce((a, b) => a + b) / eaten.length;
+    final tdee = avg - slope * 7700; // ~7700 kcal per kg of body weight
+    return ((tdee / 50).round() * 50);
+  }
+
+  static String _key(DateTime d) =>
+      '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+}
+
+// ---------------------------------------------------------------------------
+// Open Food Facts
+// ---------------------------------------------------------------------------
+
+class FoodLookupException implements Exception {
+  final String message;
+  FoodLookupException(this.message);
+  @override
+  String toString() => message;
+}
+
+/// Open Food Facts (free, open food database). Australian products are searched first.
+class OpenFoodFacts {
+  static http.Client client = http.Client();
+  static const _headers = {'User-Agent': 'Gymmy/2.7 (https://github.com/t3nsaiii-ctrl/Gymmy)'};
+  static const _fields = 'code,product_name,product_name_en,brands,nutriments,serving_quantity';
+
+  /// Look up a barcode. Returns null if Open Food Facts doesn't know it or has no nutrition for it.
+  static Future<Food?> barcode(String code) async {
+    final uri = Uri.https('world.openfoodfacts.org', '/api/v2/product/$code.json', {'fields': _fields});
+    final j = await _get(uri);
+    if (j['status'] != 1 || j['product'] is! Map) return null;
+    return parse(Map<String, dynamic>.from(j['product'] as Map), code: code);
+  }
+
+  /// Full-text search: Australian products first, then worldwide.
+  static Future<List<Food>> search(String q) async {
+    final out = <Food>[];
+    final seen = <String>{};
+    for (final host in ['au.openfoodfacts.org', 'world.openfoodfacts.org']) {
+      final uri = Uri.https(host, '/cgi/search.pl', {
+        'search_terms': q,
+        'search_simple': '1',
+        'action': 'process',
+        'json': '1',
+        'page_size': '25',
+        'fields': _fields,
+      });
+      final j = await _get(uri);
+      for (final p in (j['products'] as List? ?? const [])) {
+        if (p is! Map) continue;
+        final f = parse(Map<String, dynamic>.from(p));
+        if (f != null && seen.add(f.id)) out.add(f);
+      }
+      if (out.length >= 12) break;
+    }
+    return out;
+  }
+
+  static Future<Map<String, dynamic>> _get(Uri uri) async {
+    try {
+      final r = await client.get(uri, headers: _headers).timeout(const Duration(seconds: 12));
+      if (r.statusCode == 404) return {};
+      if (r.statusCode != 200) throw FoodLookupException('Food database error (${r.statusCode}). Try again.');
+      return jsonDecode(utf8.decode(r.bodyBytes)) as Map<String, dynamic>;
+    } on TimeoutException {
+      throw FoodLookupException('The food database took too long. Check your connection and try again.');
+    } on FoodLookupException {
+      rethrow;
+    } catch (_) {
+      throw FoodLookupException("Couldn't reach the food database. Check your connection.");
+    }
+  }
+
+  /// Turn an Open Food Facts product into a [Food]; null without usable nutrition.
+  @visibleForTesting
+  static Food? parse(Map<String, dynamic> p, {String? code}) {
+    final n = p['nutriments'];
+    if (n is! Map) return null;
+    double? num_(String k) {
+      final v = n[k];
+      if (v is num) return v.toDouble();
+      if (v is String) return double.tryParse(v);
+      return null;
+    }
+
+    var kcal = num_('energy-kcal_100g');
+    if (kcal == null) {
+      final kj = num_('energy-kj_100g') ?? num_('energy_100g'); // energy_100g is in kJ
+      if (kj != null) kcal = kj / 4.184;
+    }
+    if (kcal == null) return null;
+    final name = ((p['product_name_en'] as String?)?.trim().isNotEmpty == true
+            ? p['product_name_en'] as String
+            : (p['product_name'] as String?) ?? '')
+        .trim();
+    if (name.isEmpty) return null;
+    final brandsRaw = p['brands'];
+    final brand = (brandsRaw is List ? brandsRaw.join(', ') : (brandsRaw as String? ?? '')).split(',').first.trim();
+    final bc = (code ?? p['code']?.toString() ?? '').trim();
+    final sq = p['serving_quantity'];
+    final serving = sq is num ? sq.toDouble() : (sq is String ? double.tryParse(sq) : null);
+    return Food(
+      id: bc.isEmpty ? 'off:${name.hashCode}' : 'off:$bc',
+      name: name,
+      brand: brand,
+      barcode: bc.isEmpty ? null : bc,
+      per100: Macros(kcal, num_('proteins_100g') ?? 0, num_('carbohydrates_100g') ?? 0, num_('fat_100g') ?? 0),
+      servingG: serving != null && serving > 0 ? serving : null,
+    );
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Everyday whole foods (typical values per 100 g), for recipes and offline use.
+// ---------------------------------------------------------------------------
+
+Food _g(String name, double k, double p, double c, double f, [double? serving]) => Food(
+  id: 'gen:${name.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]+'), '-')}',
+  name: name,
+  per100: Macros(k, p, c, f),
+  servingG: serving,
+);
+
+final genericFoods = <Food>[
+  _g('Chicken breast, raw', 120, 22.5, 0, 2.6),
+  _g('Chicken breast, cooked', 165, 31, 0, 3.6),
+  _g('Chicken thigh, skinless, raw', 121, 19.7, 0, 4.1),
+  _g('Beef mince, lean (5% fat), raw', 137, 21.4, 0, 5),
+  _g('Beef mince, regular (15% fat), raw', 215, 18.6, 0, 15),
+  _g('Salmon, raw', 208, 20, 0, 13),
+  _g('Tuna in springwater, drained', 116, 25.5, 0, 0.8, 95),
+  _g('Prawns, raw', 85, 20.1, 0, 0.5),
+  _g('Tofu, firm', 144, 17.3, 2.8, 8.7),
+  _g('Egg, whole', 143, 12.6, 0.7, 9.5, 50),
+  _g('Egg white', 52, 10.9, 0.7, 0.2, 33),
+  _g('White rice, cooked', 130, 2.7, 28.2, 0.3),
+  _g('White rice, uncooked', 365, 7.1, 80, 0.7),
+  _g('Brown rice, cooked', 123, 2.7, 25.6, 1),
+  _g('Pasta, dry', 371, 13, 75, 1.5),
+  _g('Pasta, cooked', 158, 5.8, 30.9, 0.9),
+  _g('Rolled oats', 379, 13.2, 67.7, 6.5, 40),
+  _g('White bread', 265, 9, 49, 3.2, 35),
+  _g('Wholemeal bread', 247, 13, 41, 3.4, 35),
+  _g('Potato, raw', 77, 2, 17.5, 0.1),
+  _g('Sweet potato, raw', 86, 1.6, 20.1, 0.1),
+  _g('Lentils, cooked', 116, 9, 20.1, 0.4),
+  _g('Chickpeas, cooked', 164, 8.9, 27.4, 2.6),
+  _g('Banana', 89, 1.1, 22.8, 0.3, 120),
+  _g('Apple', 52, 0.3, 13.8, 0.2, 180),
+  _g('Blueberries', 57, 0.7, 14.5, 0.3),
+  _g('Avocado', 160, 2, 8.5, 14.7),
+  _g('Broccoli', 34, 2.8, 6.6, 0.4),
+  _g('Spinach', 23, 2.9, 3.6, 0.4),
+  _g('Carrot', 41, 0.9, 9.6, 0.2),
+  _g('Onion', 40, 1.1, 9.3, 0.1),
+  _g('Tomato', 18, 0.9, 3.9, 0.2),
+  _g('Milk, full cream', 61, 3.2, 4.8, 3.3, 250),
+  _g('Milk, skim', 34, 3.4, 5, 0.1, 250),
+  _g('Greek yoghurt, plain, no fat', 59, 10.2, 3.6, 0.4, 170),
+  _g('Cottage cheese, reduced fat', 81, 10.5, 4.8, 2.3),
+  _g('Cheddar cheese', 403, 24.9, 1.3, 33.1, 20),
+  _g('Whey protein powder (typical)', 380, 78, 7, 6, 30),
+  _g('Peanut butter', 588, 25, 20, 50, 20),
+  _g('Almonds', 579, 21.2, 21.6, 49.9, 30),
+  _g('Olive oil', 884, 0, 0, 100, 14),
+  _g('Butter', 717, 0.9, 0.1, 81, 10),
+  _g('Honey', 304, 0.3, 82.4, 0, 21),
+  _g('Sugar', 387, 0, 100, 0),
+];
+
+/// Local matches: saved foods first, then everyday foods.
+List<Food> localSearch(FoodStore s, String q) {
+  final words = q.toLowerCase().split(RegExp(r'\s+')).where((w) => w.isNotEmpty).toList();
+  bool hit(Food f) {
+    final t = f.label.toLowerCase();
+    return words.every(t.contains);
+  }
+
+  final out = <Food>[];
+  final ids = <String>{};
+  for (final f in [...s.saved, ...genericFoods]) {
+    if ((words.isEmpty || hit(f)) && ids.add(f.id)) out.add(f);
+  }
+  return out;
+}

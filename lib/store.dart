@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:intl/intl.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'food.dart';
 import 'notifications.dart';
 import 'photo_store.dart';
 
@@ -40,6 +41,7 @@ class Exercise {
 class AppStore extends ChangeNotifier {
   late SharedPreferences _p;
   final PhotoStore photos = PhotoStore.create();
+  final FoodStore food = FoodStore();
   List<CheckIn> checkInList = [];
   final Map<String, Future<Uint8List?>> _photoCache = {};
   Map<String, List<Exercise>> workouts = {};
@@ -53,6 +55,7 @@ class AppStore extends ChangeNotifier {
   Future<void> load() async {
     _p = await SharedPreferences.getInstance();
     _readPrefs();
+    await food.load(_p);
     try {
       await photos.init();
       checkInList = await photos.list();
@@ -65,6 +68,7 @@ class AppStore extends ChangeNotifier {
   Future<void> reload() async {
     await _p.reload();
     _readPrefs();
+    food.read();
     _photoCache.clear();
     checkInList = await photos.list();
     notifyListeners();

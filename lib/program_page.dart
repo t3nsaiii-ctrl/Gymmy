@@ -274,7 +274,7 @@ class ProgramPage extends StatelessWidget {
                     ? 'Starting photos due'
                     : '${meta.blockName} ${prog.blockOf(next.week)} photos due',
                 onWeight: () => goToTab(2),
-                onPhotos: () => goToTab(3),
+                onPhotos: () => goToTab(4),
               ),
               const SizedBox(height: 8),
               _WeekSummary(store: store, progs: progs),

@@ -1,6 +1,7 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'food_page.dart';
 import 'notifications.dart';
 import 'photos_page.dart';
 import 'program.dart';
@@ -121,6 +122,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
       // These tabs are single-column: on a wide screen keep them at a readable width.
       _Readable(WorkoutPage(store: widget.store, timer: _timer)),
       _Readable(WeightPage(store: widget.store)),
+      _Readable(FoodPage(store: widget.store, progs: widget.prog)),
       _Readable(PhotosPage(store: widget.store, prog: widget.prog)),
     ];
     return Scaffold(
@@ -142,6 +144,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
           _dest(Icons.event_note_outlined, Icons.event_note, 'Program', C.red),
           _dest(Icons.fitness_center_outlined, Icons.fitness_center, 'Free log', C.blue),
           _dest(Icons.monitor_weight_outlined, Icons.monitor_weight, 'Weight', C.yellow),
+          _dest(Icons.restaurant_outlined, Icons.restaurant, 'Food', C.chalk),
           _dest(Icons.photo_camera_outlined, Icons.photo_camera, 'Photos', C.green),
         ],
       ),

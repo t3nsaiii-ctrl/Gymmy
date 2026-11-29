@@ -8,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'food.dart';
 import 'program.dart';
 import 'store.dart';
 import 'theme.dart';
@@ -54,7 +55,7 @@ Future<RestoreSummary> restoreBackup(Uint8List zip, AppStore store, Programs pro
   if (meta['app'] != _appId) throw const FormatException('This file is not a Gymmy backup.');
 
   final prefs = await SharedPreferences.getInstance();
-  for (final k in ['workouts', 'weights', 'restSeconds', 'goalWeight', 'activeProgram', 'dayNotes', 'weighReminderOn', 'weighReminderMinutes', for (final m in programs) ...[m.logsKey, '${m.logsKey}_swaps', '${m.logsKey}_pairs']]) {
+  for (final k in ['workouts', 'weights', 'restSeconds', 'goalWeight', 'activeProgram', 'dayNotes', 'weighReminderOn', 'weighReminderMinutes', for (final m in programs) ...[m.logsKey, '${m.logsKey}_swaps', '${m.logsKey}_pairs'], ...FoodStore.keys]) {
     await prefs.remove(k);
   }
   final data = (meta['prefs'] as Map<String, dynamic>);
