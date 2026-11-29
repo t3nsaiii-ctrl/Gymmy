@@ -150,6 +150,8 @@ class ProgramPage extends StatelessWidget {
         final prog = progs.active;
         final meta = prog.meta;
         final next = prog.nextDay;
+        // The workout to jump back into: one you've started, otherwise the next one.
+        final current = prog.inProgress ?? next;
         final done = prog.completedCount;
         final wave = next == null ? prog.blockCount : prog.blockOf(next.week);
         final latestPhotos = store.checkIns().isEmpty
@@ -204,105 +206,121 @@ class ProgramPage extends StatelessWidget {
               ),
             ],
           ),
-          body: ListView(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 32),
-            children: [
-              // ---- Hero: where you are ----
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  Flexible(
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      alignment: Alignment.bottomLeft,
-                      child: Text(
-                        next == null ? 'Done' : 'Week ${next.week}',
-                        style: numeral(56),
-                      ),
-                    ),
+          body: _PinOnScroll(
+            anchor: _heroKey,
+            pinned: current == null
+                ? null
+                : _PinnedWorkout(
+                    prog: prog,
+                    day: current,
+                    onTap: () => _open(context, prog, current),
                   ),
-                  Padding(
-                    padding: const EdgeInsets.only(left: 8, bottom: 6),
-                    child: Text(
-                      next == null
-                          ? 'all ${prog.weeks.length} weeks'
-                          : 'of ${prog.weeks.length}',
-                      style: numeral(24, color: C.dust, w: FontWeight.w600),
-                    ),
-                  ),
-                  const Spacer(),
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 6),
-                    child: Text(
-                      '$done/${prog.totalDays}',
-                      style: numeral(24, w: FontWeight.w600),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 10),
-              _WaveBar(prog: prog),
-              const SizedBox(height: 12),
-              if (next != null)
-                _NextWorkout(day: next, onTap: () => _open(context, prog, next))
-              else
-                Text(
-                  'You finished the program. Take your final photos and compare them with week 1.',
-                  style: tt.bodyLarge,
-                ),
-
-              const SizedBox(height: 8),
-              _TodayShortcuts(
-                store: store,
-                photosDue: checkpoint,
-                photosDueLabel: next == null
-                    ? 'Final photos due'
-                    : next.week == 1
-                    ? 'Starting photos due'
-                    : '${meta.blockName} ${prog.blockOf(next.week)} photos due',
-                onWeight: () => goToTab(2),
-                onPhotos: () => goToTab(3),
-              ),
-              const SizedBox(height: 8),
-              _WeekSummary(store: store, progs: progs),
-
-              SectionTitle('${meta.blockName} $wave'),
-              Text(
-                meta.focus[wave] ?? '',
-                style: tt.bodyMedium?.copyWith(color: C.dust),
-              ),
-
-              const SectionTitle('Main lifts'),
-              _KeyLifts(prog: prog),
-
-              SectionTitle(
-                'Schedule',
-                trailing: Row(
-                  mainAxisSize: MainAxisSize.min,
+            list: (controller) => ListView(
+              controller: controller,
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 32),
+              children: [
+                // ---- Hero: where you are ----
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
-                    const PlateDot(C.green, size: 8),
-                    const SizedBox(width: 4),
-                    Text('done', style: tt.labelSmall),
-                    const SizedBox(width: 10),
-                    Container(
-                      width: 9,
-                      height: 9,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        border: Border.all(color: C.red, width: 2),
+                    Flexible(
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.bottomLeft,
+                        child: Text(
+                          next == null ? 'Done' : 'Week ${next.week}',
+                          style: numeral(56),
+                        ),
                       ),
                     ),
-                    const SizedBox(width: 4),
-                    Text('next', style: tt.labelSmall),
+                    Padding(
+                      padding: const EdgeInsets.only(left: 8, bottom: 6),
+                      child: Text(
+                        next == null
+                            ? 'all ${prog.weeks.length} weeks'
+                            : 'of ${prog.weeks.length}',
+                        style: numeral(24, color: C.dust, w: FontWeight.w600),
+                      ),
+                    ),
+                    const Spacer(),
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 6),
+                      child: Text(
+                        '$done/${prog.totalDays}',
+                        style: numeral(24, w: FontWeight.w600),
+                      ),
+                    ),
                   ],
                 ),
-              ),
-              _ScheduleGrid(
-                prog: prog,
-                next: next,
-                onOpen: (d) => _open(context, prog, d),
-              ),
-            ],
+                const SizedBox(height: 10),
+                _WaveBar(prog: prog),
+                const SizedBox(height: 12),
+                if (current != null)
+                  _NextWorkout(
+                    key: _heroKey,
+                    day: current,
+                    started: current.key == prog.inProgress?.key,
+                    onTap: () => _open(context, prog, current),
+                  )
+                else
+                  Text(
+                    'You finished the program. Take your final photos and compare them with week 1.',
+                    style: tt.bodyLarge,
+                  ),
+
+                const SizedBox(height: 8),
+                _TodayShortcuts(
+                  store: store,
+                  photosDue: checkpoint,
+                  photosDueLabel: next == null
+                      ? 'Final photos due'
+                      : next.week == 1
+                      ? 'Starting photos due'
+                      : '${meta.blockName} ${prog.blockOf(next.week)} photos due',
+                  onWeight: () => goToTab(2),
+                  onPhotos: () => goToTab(3),
+                ),
+                const SizedBox(height: 8),
+                _WeekSummary(store: store, progs: progs),
+
+                SectionTitle('${meta.blockName} $wave'),
+                Text(
+                  meta.focus[wave] ?? '',
+                  style: tt.bodyMedium?.copyWith(color: C.dust),
+                ),
+
+                const SectionTitle('Main lifts'),
+                _KeyLifts(prog: prog),
+
+                SectionTitle(
+                  'Schedule',
+                  trailing: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const PlateDot(C.green, size: 8),
+                      const SizedBox(width: 4),
+                      Text('done', style: tt.labelSmall),
+                      const SizedBox(width: 10),
+                      Container(
+                        width: 9,
+                        height: 9,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          border: Border.all(color: C.red, width: 2),
+                        ),
+                      ),
+                      const SizedBox(width: 4),
+                      Text('next', style: tt.labelSmall),
+                    ],
+                  ),
+                ),
+                _ScheduleGrid(
+                  prog: prog,
+                  next: next,
+                  onOpen: (d) => _open(context, prog, d),
+                ),
+              ],
+            ),
           ),
         );
       },
@@ -575,10 +593,170 @@ class _WaveBar extends StatelessWidget {
   }
 }
 
-class _NextWorkout extends StatelessWidget {
+final _heroKey = GlobalKey();
+
+/// Shows [pinned] over the top of the list once [anchor] has scrolled out of view.
+class _PinOnScroll extends StatefulWidget {
+  final GlobalKey anchor;
+  final Widget? pinned;
+  final Widget Function(ScrollController) list;
+  const _PinOnScroll({
+    required this.anchor,
+    required this.pinned,
+    required this.list,
+  });
+  @override
+  State<_PinOnScroll> createState() => _PinOnScrollState();
+}
+
+class _PinOnScrollState extends State<_PinOnScroll> {
+  final _c = ScrollController();
+  bool _show = false;
+
+  @override
+  void initState() {
+    super.initState();
+    // Positions update on the next layout, so check after the frame.
+    _c.addListener(
+      () => WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _check();
+      }),
+    );
+  }
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  void _check() {
+    final box = widget.anchor.currentContext?.findRenderObject() as RenderBox?;
+    final me = context.findRenderObject() as RenderBox?;
+    // Off-screen (not laid out) once scrolled far past it.
+    final gone = box == null || !box.attached
+        ? _c.hasClients && _c.offset > 200
+        : box.localToGlobal(Offset.zero, ancestor: me).dy + box.size.height < 8;
+    if (gone != _show) setState(() => _show = gone);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final show = _show && widget.pinned != null;
+    return Stack(
+      children: [
+        widget.list(_c),
+        Positioned(
+          top: 0,
+          left: 0,
+          right: 0,
+          child: IgnorePointer(
+            ignoring: !show,
+            child: AnimatedSlide(
+              offset: show ? Offset.zero : const Offset(0, -1.3),
+              duration: const Duration(milliseconds: 220),
+              curve: Curves.easeOutCubic,
+              child: widget.pinned ?? const SizedBox.shrink(),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// Slim red bar pinned at the top of the Program page: back into the workout.
+class _PinnedWorkout extends StatelessWidget {
+  final ProgramStore prog;
   final ProgDay day;
   final VoidCallback onTap;
-  const _NextWorkout({required this.day, required this.onTap});
+  const _PinnedWorkout({
+    required this.prog,
+    required this.day,
+    required this.onTap,
+  });
+  @override
+  Widget build(BuildContext context) {
+    final started = prog.logs[day.key]?.started;
+    final sub = started == null
+        ? 'Week ${day.week}, day ${day.day}'
+        : '${fmtDuration((DateTime.now().millisecondsSinceEpoch - started) ~/ 1000)} so far';
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 6, 12, 0),
+      child: Material(
+        color: C.red,
+        elevation: 6,
+        shadowColor: Colors.black,
+        borderRadius: BorderRadius.circular(14),
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(14),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(14, 8, 8, 8),
+            child: Row(
+              children: [
+                Flexible(
+                  flex: 3,
+                  child: Text(
+                    day.name,
+                    style: numeral(24, color: Colors.white),
+                    overflow: TextOverflow.ellipsis,
+                    maxLines: 1,
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  flex: 2,
+                  child: Text(
+                    sub,
+                    maxLines: 1,
+                    style: const TextStyle(
+                      color: Colors.white70,
+                      fontWeight: FontWeight.w500,
+                    ),
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+                Text(
+                  started == null ? 'Start' : 'Continue',
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                const SizedBox(width: 6),
+                Container(
+                  width: 34,
+                  height: 34,
+                  decoration: const BoxDecoration(
+                    color: Colors.white,
+                    shape: BoxShape.circle,
+                  ),
+                  child: const Icon(
+                    Icons.play_arrow_rounded,
+                    color: C.red,
+                    size: 24,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _NextWorkout extends StatelessWidget {
+  final ProgDay day;
+  final bool started;
+  final VoidCallback onTap;
+  const _NextWorkout({
+    super.key,
+    required this.day,
+    required this.onTap,
+    this.started = false,
+  });
   @override
   Widget build(BuildContext context) {
     final exercises = day.groups.expand((g) => g.exercises).length;
@@ -602,7 +780,9 @@ class _NextWorkout extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Next workout, day ${day.day}',
+                      started
+                          ? 'In progress, week ${day.week} day ${day.day}'
+                          : 'Next workout, day ${day.day}',
                       style: const TextStyle(
                         color: Colors.white70,
                         fontWeight: FontWeight.w500,
@@ -1218,7 +1398,9 @@ class ProgramDayPage extends StatelessWidget {
                   'Week ${day.week}, day ${day.day}',
                   style: tt.labelMedium?.copyWith(color: C.dust),
                 ),
-                _SessionClock(prog: prog, day: day),
+                Flexible(
+                  child: _SessionClock(prog: prog, day: day),
+                ),
               ],
             ),
             Text(day.name, style: numeral(32)),
@@ -1318,7 +1500,9 @@ class ProgramDayPage extends StatelessWidget {
                               if (secs != null) {
                                 ScaffoldMessenger.of(context).showSnackBar(
                                   SnackBar(
-                                    content: Text('${day.name} done in ${fmtDuration(secs)}'),
+                                    content: Text(
+                                      '${day.name} done in ${fmtDuration(secs)}',
+                                    ),
                                     duration: const Duration(seconds: 4),
                                   ),
                                 );
@@ -1379,7 +1563,8 @@ class _SessionClockState extends State<_SessionClock> {
         if (l?.completed != null) {
           if (l!.duration != null) text = 'took ${fmtDuration(l.duration!)}';
         } else if (l?.started != null) {
-          text = '${fmtDuration((DateTime.now().millisecondsSinceEpoch - l!.started!) ~/ 1000)} so far';
+          text =
+              '${fmtDuration((DateTime.now().millisecondsSinceEpoch - l!.started!) ~/ 1000)} so far';
         }
         if (text == null) return const SizedBox.shrink();
         return Padding(
@@ -1389,7 +1574,15 @@ class _SessionClockState extends State<_SessionClock> {
             children: [
               const Icon(Icons.schedule, size: 13, color: C.dust),
               const SizedBox(width: 3),
-              Text(text, style: Theme.of(context).textTheme.labelMedium?.copyWith(color: C.dust)),
+              Flexible(
+                child: Text(
+                  text,
+                  style: Theme.of(context).textTheme.labelMedium
+                      ?.copyWith(color: C.dust),
+                  overflow: TextOverflow.ellipsis,
+                  maxLines: 1,
+                ),
+              ),
             ],
           ),
         );

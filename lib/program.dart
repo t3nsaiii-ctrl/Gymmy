@@ -482,6 +482,21 @@ class ProgramStore extends ChangeNotifier {
   int get completedCount => logs.values.where((l) => l.completed != null).length;
   bool isDone(ProgDay d) => logs[d.key]?.completed != null;
 
+  /// A workout you've started (ticked a set) but not finished; the latest one if several.
+  ProgDay? get inProgress {
+    ProgDay? best;
+    int bestAt = 0;
+    for (final d in allDays) {
+      final l = logs[d.key];
+      if (l == null || l.completed != null || l.started == null) continue;
+      if (l.started! > bestAt) {
+        bestAt = l.started!;
+        best = d;
+      }
+    }
+    return best;
+  }
+
   ProgDay? get nextDay {
     for (final d in allDays) {
       if (!isDone(d)) return d;

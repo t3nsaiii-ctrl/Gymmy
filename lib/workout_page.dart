@@ -86,6 +86,7 @@ class _WorkoutPageState extends State<WorkoutPage> {
             ],
           ),
           floatingActionButton: FloatingActionButton.extended(
+            heroTag: null,
             backgroundColor: C.blue,
             onPressed: _addExercise,
             icon: const Icon(Icons.add),

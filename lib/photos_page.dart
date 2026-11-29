@@ -59,6 +59,7 @@ class PhotosPage extends StatelessWidget {
             ],
           ),
           floatingActionButton: FloatingActionButton.extended(
+            heroTag: null,
             backgroundColor: C.green,
             onPressed: () =>
                 Navigator.push(context, MaterialPageRoute(builder: (_) => CapturePage(store: store))),
