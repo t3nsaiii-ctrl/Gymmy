@@ -13,7 +13,6 @@ import 'workout_page.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  await SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
   SystemChrome.setSystemUIOverlayStyle(const SystemUiOverlayStyle(
     statusBarColor: Colors.transparent,
     statusBarIconBrightness: Brightness.light,
@@ -39,13 +38,21 @@ class GymApp extends StatelessWidget {
       title: 'Gymmy',
       debugShowCheckedModeBanner: false,
       theme: buildTheme(),
-      // On a wide screen (web on a computer) keep the phone-sized layout centred.
+      // Wide screens (unfolded iPhone Duo, tablets) get two-column layouts, so use the
+      // full width there; in between (e.g. split view, web) keep a phone-sized column.
+      // The side SafeArea keeps content clear of a side Dynamic Island or camera.
       builder: (context, child) => ColoredBox(
         color: const Color(0xFF101215),
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 520),
-            child: child,
+        child: SafeArea(
+          top: false,
+          bottom: false,
+          child: LayoutBuilder(
+            builder: (context, box) => Center(
+              child: ConstrainedBox(
+                constraints: BoxConstraints(maxWidth: box.maxWidth >= kWideLayout ? double.infinity : 640),
+                child: child,
+              ),
+            ),
           ),
         ),
       ),
@@ -70,7 +77,25 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    _fitOrientation();
   }
+
+  // Phones stay upright; a big screen (unfolded iPhone Duo, tablet) can turn either way.
+  // Re-checked whenever the screen changes, e.g. folding or unfolding.
+  bool? _big;
+  void _fitOrientation() {
+    final views = WidgetsBinding.instance.platformDispatcher.views;
+    if (views.isEmpty) return;
+    final v = views.first;
+    final size = v.physicalSize / v.devicePixelRatio;
+    final big = size.shortestSide >= 600;
+    if (big == _big) return;
+    _big = big;
+    SystemChrome.setPreferredOrientations(big ? DeviceOrientation.values : [DeviceOrientation.portraitUp]);
+  }
+
+  @override
+  void didChangeMetrics() => _fitOrientation();
 
   // Keep the 7-day reminder window rolling forward each time the app is opened.
   @override
@@ -93,9 +118,10 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     final pages = [
       ProgramPage(
           store: widget.store, progs: widget.prog, timer: _timer, goToTab: (i) => setState(() => _tab = i)),
-      WorkoutPage(store: widget.store, timer: _timer),
-      WeightPage(store: widget.store),
-      PhotosPage(store: widget.store, prog: widget.prog),
+      // These tabs are single-column: on a wide screen keep them at a readable width.
+      _Readable(WorkoutPage(store: widget.store, timer: _timer)),
+      _Readable(WeightPage(store: widget.store)),
+      _Readable(PhotosPage(store: widget.store, prog: widget.prog)),
     ];
     return Scaffold(
       body: SafeArea(
@@ -121,4 +147,14 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
       ),
     );
   }
+}
+
+/// Centres a single-column page at a comfortable width on wide screens.
+class _Readable extends StatelessWidget {
+  final Widget child;
+  const _Readable(this.child);
+  @override
+  Widget build(BuildContext context) => Center(
+        child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 640), child: child),
+      );
 }

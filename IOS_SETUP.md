@@ -45,6 +45,10 @@ To update later, push to GitHub and run **iOS TestFlight** again.
 
 Use the web version in Safari (see HANDOVER.md §3). Rest, weigh-in and photo notifications don't work there.
 
+## iPhone Duo (foldable)
+
+Folded, Gymmy works like on any iPhone (upright only). Unfolded, it can rotate, and on the wide screen the Program page and workouts switch to two columns (the workout's notes and Finish button stay in view on the right). Content is kept clear of the side Dynamic Island. None of this has been tried on a real iPhone Duo yet; send a screenshot if anything looks off.
+
 ## Known iPhone differences
 
 - **Background timing:** the in-app rest countdown pauses while Gymmy is in the background. The "Rest over" notification is scheduled with iOS, so it still arrives on time.

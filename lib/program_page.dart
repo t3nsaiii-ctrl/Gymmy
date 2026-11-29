@@ -206,8 +206,7 @@ class ProgramPage extends StatelessWidget {
               ),
             ],
           ),
-          body: _PinOnScroll(
-            anchor: _heroKey,
+          body: _HomeBody(
             pinned: current == null
                 ? null
                 : _PinnedWorkout(
@@ -215,112 +214,110 @@ class ProgramPage extends StatelessWidget {
                     day: current,
                     onTap: () => _open(context, prog, current),
                   ),
-            list: (controller) => ListView(
-              controller: controller,
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 32),
-              children: [
-                // ---- Hero: where you are ----
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.end,
+            left: [
+              // ---- Hero: where you are ----
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Flexible(
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.bottomLeft,
+                      child: Text(
+                        next == null ? 'Done' : 'Week ${next.week}',
+                        style: numeral(56),
+                      ),
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.only(left: 8, bottom: 6),
+                    child: Text(
+                      next == null
+                          ? 'all ${prog.weeks.length} weeks'
+                          : 'of ${prog.weeks.length}',
+                      style: numeral(24, color: C.dust, w: FontWeight.w600),
+                    ),
+                  ),
+                  const Spacer(),
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 6),
+                    child: Text(
+                      '$done/${prog.totalDays}',
+                      style: numeral(24, w: FontWeight.w600),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              _WaveBar(prog: prog),
+              const SizedBox(height: 12),
+              if (current != null)
+                _NextWorkout(
+                  key: _heroKey,
+                  day: current,
+                  started: current.key == prog.inProgress?.key,
+                  onTap: () => _open(context, prog, current),
+                )
+              else
+                Text(
+                  'You finished the program. Take your final photos and compare them with week 1.',
+                  style: tt.bodyLarge,
+                ),
+
+              const SizedBox(height: 8),
+              _TodayShortcuts(
+                store: store,
+                photosDue: checkpoint,
+                photosDueLabel: next == null
+                    ? 'Final photos due'
+                    : next.week == 1
+                    ? 'Starting photos due'
+                    : '${meta.blockName} ${prog.blockOf(next.week)} photos due',
+                onWeight: () => goToTab(2),
+                onPhotos: () => goToTab(3),
+              ),
+              const SizedBox(height: 8),
+              _WeekSummary(store: store, progs: progs),
+
+              SectionTitle('${meta.blockName} $wave'),
+              Text(
+                meta.focus[wave] ?? '',
+                style: tt.bodyMedium?.copyWith(color: C.dust),
+              ),
+            ],
+            // On a wide screen (unfolded iPhone Duo, tablet) these sit in a second column.
+            right: [
+              const SectionTitle('Main lifts'),
+              _KeyLifts(prog: prog),
+
+              SectionTitle(
+                'Schedule',
+                trailing: Row(
+                  mainAxisSize: MainAxisSize.min,
                   children: [
-                    Flexible(
-                      child: FittedBox(
-                        fit: BoxFit.scaleDown,
-                        alignment: Alignment.bottomLeft,
-                        child: Text(
-                          next == null ? 'Done' : 'Week ${next.week}',
-                          style: numeral(56),
-                        ),
+                    const PlateDot(C.green, size: 8),
+                    const SizedBox(width: 4),
+                    Text('done', style: tt.labelSmall),
+                    const SizedBox(width: 10),
+                    Container(
+                      width: 9,
+                      height: 9,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        border: Border.all(color: C.red, width: 2),
                       ),
                     ),
-                    Padding(
-                      padding: const EdgeInsets.only(left: 8, bottom: 6),
-                      child: Text(
-                        next == null
-                            ? 'all ${prog.weeks.length} weeks'
-                            : 'of ${prog.weeks.length}',
-                        style: numeral(24, color: C.dust, w: FontWeight.w600),
-                      ),
-                    ),
-                    const Spacer(),
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 6),
-                      child: Text(
-                        '$done/${prog.totalDays}',
-                        style: numeral(24, w: FontWeight.w600),
-                      ),
-                    ),
+                    const SizedBox(width: 4),
+                    Text('next', style: tt.labelSmall),
                   ],
                 ),
-                const SizedBox(height: 10),
-                _WaveBar(prog: prog),
-                const SizedBox(height: 12),
-                if (current != null)
-                  _NextWorkout(
-                    key: _heroKey,
-                    day: current,
-                    started: current.key == prog.inProgress?.key,
-                    onTap: () => _open(context, prog, current),
-                  )
-                else
-                  Text(
-                    'You finished the program. Take your final photos and compare them with week 1.',
-                    style: tt.bodyLarge,
-                  ),
-
-                const SizedBox(height: 8),
-                _TodayShortcuts(
-                  store: store,
-                  photosDue: checkpoint,
-                  photosDueLabel: next == null
-                      ? 'Final photos due'
-                      : next.week == 1
-                      ? 'Starting photos due'
-                      : '${meta.blockName} ${prog.blockOf(next.week)} photos due',
-                  onWeight: () => goToTab(2),
-                  onPhotos: () => goToTab(3),
-                ),
-                const SizedBox(height: 8),
-                _WeekSummary(store: store, progs: progs),
-
-                SectionTitle('${meta.blockName} $wave'),
-                Text(
-                  meta.focus[wave] ?? '',
-                  style: tt.bodyMedium?.copyWith(color: C.dust),
-                ),
-
-                const SectionTitle('Main lifts'),
-                _KeyLifts(prog: prog),
-
-                SectionTitle(
-                  'Schedule',
-                  trailing: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const PlateDot(C.green, size: 8),
-                      const SizedBox(width: 4),
-                      Text('done', style: tt.labelSmall),
-                      const SizedBox(width: 10),
-                      Container(
-                        width: 9,
-                        height: 9,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          border: Border.all(color: C.red, width: 2),
-                        ),
-                      ),
-                      const SizedBox(width: 4),
-                      Text('next', style: tt.labelSmall),
-                    ],
-                  ),
-                ),
-                _ScheduleGrid(
-                  prog: prog,
-                  next: next,
-                  onOpen: (d) => _open(context, prog, d),
-                ),
-              ],
-            ),
+              ),
+              _ScheduleGrid(
+                prog: prog,
+                next: next,
+                onOpen: (d) => _open(context, prog, d),
+              ),
+            ],
           ),
         );
       },
@@ -595,6 +592,61 @@ class _WaveBar extends StatelessWidget {
 
 final _heroKey = GlobalKey();
 
+/// Wide enough for two columns: an unfolded iPhone Duo or other foldable, a tablet.
+const kWideLayout = 760.0;
+
+/// Program home: one scrolling column on a phone; on a wide screen, where you are
+/// (left) and lifts + schedule (right), each scrolling on its own.
+class _HomeBody extends StatelessWidget {
+  final Widget? pinned;
+  final List<Widget> left, right;
+  const _HomeBody({
+    required this.pinned,
+    required this.left,
+    required this.right,
+  });
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, box) {
+        if (box.maxWidth < kWideLayout) {
+          return _PinOnScroll(
+            anchor: _heroKey,
+            pinned: pinned,
+            list: (c) => ListView(
+              controller: c,
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 32),
+              children: [...left, ...right],
+            ),
+          );
+        }
+        return Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              child: _PinOnScroll(
+                anchor: _heroKey,
+                pinned: pinned,
+                list: (c) => ListView(
+                  controller: c,
+                  padding: const EdgeInsets.fromLTRB(20, 0, 12, 32),
+                  children: left,
+                ),
+              ),
+            ),
+            Expanded(
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(12, 0, 20, 32),
+                children: right,
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
+}
+
 /// Shows [pinned] over the top of the list once [anchor] has scrolled out of view.
 class _PinOnScroll extends StatefulWidget {
   final GlobalKey anchor;
@@ -685,7 +737,12 @@ class _PinnedWorkout extends StatelessWidget {
         ? 'Week ${day.week}, day ${day.day}'
         : '${fmtDuration((DateTime.now().millisecondsSinceEpoch - started) ~/ 1000)} so far';
     return Padding(
-      padding: const EdgeInsets.fromLTRB(12, 6, 12, 10), // room for the shadow inside the clip
+      padding: const EdgeInsets.fromLTRB(
+        12,
+        6,
+        12,
+        10,
+      ), // room for the shadow inside the clip
       child: Material(
         color: C.red,
         elevation: 6,
@@ -1425,100 +1482,129 @@ class ProgramDayPage extends StatelessWidget {
               listenable: prog,
               builder: (context, _) {
                 final done = prog.isDone(day);
-                return ListView(
-                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
-                  children: [
-                    for (var g = 0; g < day.groups.length; g++) ...[
-                      _GroupHeader(group: day.groups[g]),
-                      if (ProgramStore.isSupersetGroup(day.groups[g]))
-                        _SupersetCard(
-                          key: ValueKey('ss-${day.key}-$g'),
-                          prog: prog,
-                          day: day,
-                          g: g,
-                          members: [
-                            for (
-                              var e = 0;
-                              e < day.groups[g].exercises.length;
-                              e++
-                            )
-                              (e, false),
-                          ],
-                          timer: timer,
-                          color: C.group(day.groups[g].name),
-                        )
-                      else
-                        for (var e = 0; e < day.groups[g].exercises.length; e++)
-                          if (prog.partnerAt(day, g, e) != null)
-                            _SupersetCard(
-                              key: ValueKey('ss-${day.key}-$g-$e'),
-                              prog: prog,
-                              day: day,
-                              g: g,
-                              members: [(e, false), (e, true)],
-                              timer: timer,
-                              color: C.group(day.groups[g].name),
-                              added: true,
-                            )
-                          else
-                            _ExerciseCard(
-                              prog: prog,
-                              day: day,
-                              g: g,
-                              e: e,
-                              timer: timer,
-                              color: C.group(day.groups[g].name),
-                              canSuperset: !_compactGroup(day.groups[g].name),
-                            ),
-                    ],
-                    const SizedBox(height: 24),
-                    FeelAndNotes(
-                      key: ValueKey('notes-${day.key}'),
-                      feel: prog.logs[day.key]?.feel,
-                      note: prog.logs[day.key]?.note ?? '',
-                      onFeel: (f) => prog.setFeel(day, f),
-                      onNote: (n) => prog.setNote(day, n),
-                    ),
-                    const SizedBox(height: 20),
-                    done
-                        ? OutlinedButton.icon(
-                            onPressed: () => prog.setCompleted(day, null),
-                            icon: const Icon(
-                              Icons.check_circle,
-                              color: C.green,
-                            ),
-                            label: Text(
-                              'Finished ${DateFormat('EEE d MMM').format(parseDay(prog.logs[day.key]!.completed!))}'
-                              '${prog.logs[day.key]!.duration == null ? '' : ' in ${fmtDuration(prog.logs[day.key]!.duration!)}'}'
-                              '. Tap to undo',
-                            ),
+                final exercises = <Widget>[
+                  for (var g = 0; g < day.groups.length; g++) ...[
+                    _GroupHeader(group: day.groups[g]),
+                    if (ProgramStore.isSupersetGroup(day.groups[g]))
+                      _SupersetCard(
+                        key: ValueKey('ss-${day.key}-$g'),
+                        prog: prog,
+                        day: day,
+                        g: g,
+                        members: [
+                          for (
+                            var e = 0;
+                            e < day.groups[g].exercises.length;
+                            e++
                           )
-                        : FilledButton.icon(
-                            style: FilledButton.styleFrom(
-                              minimumSize: const Size.fromHeight(56),
-                            ),
-                            onPressed: () {
-                              prog.setCompleted(day, dayKey(DateTime.now()));
-                              final secs = prog.logs[day.key]?.duration;
-                              if (secs != null) {
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  SnackBar(
-                                    content: Text(
-                                      '${day.name} done in ${fmtDuration(secs)}',
-                                    ),
-                                    duration: const Duration(seconds: 4),
-                                  ),
-                                );
-                              }
-                              _maybeRemindPhotos();
-                              HapticFeedback.mediumImpact();
-                              timer.stop();
-                              Navigator.pop(context);
-                            },
-                            icon: const Icon(Icons.flag),
-                            label: const Text('Finish workout'),
+                            (e, false),
+                        ],
+                        timer: timer,
+                        color: C.group(day.groups[g].name),
+                      )
+                    else
+                      for (var e = 0; e < day.groups[g].exercises.length; e++)
+                        if (prog.partnerAt(day, g, e) != null)
+                          _SupersetCard(
+                            key: ValueKey('ss-${day.key}-$g-$e'),
+                            prog: prog,
+                            day: day,
+                            g: g,
+                            members: [(e, false), (e, true)],
+                            timer: timer,
+                            color: C.group(day.groups[g].name),
+                            added: true,
+                          )
+                        else
+                          _ExerciseCard(
+                            prog: prog,
+                            day: day,
+                            g: g,
+                            e: e,
+                            timer: timer,
+                            color: C.group(day.groups[g].name),
+                            canSuperset: !_compactGroup(day.groups[g].name),
                           ),
                   ],
+                ];
+                final footer = <Widget>[
+                  FeelAndNotes(
+                    key: ValueKey('notes-${day.key}'),
+                    feel: prog.logs[day.key]?.feel,
+                    note: prog.logs[day.key]?.note ?? '',
+                    onFeel: (f) => prog.setFeel(day, f),
+                    onNote: (n) => prog.setNote(day, n),
+                  ),
+                  const SizedBox(height: 20),
+                  done
+                      ? OutlinedButton.icon(
+                          onPressed: () => prog.setCompleted(day, null),
+                          icon: const Icon(Icons.check_circle, color: C.green),
+                          label: Text(
+                            'Finished ${DateFormat('EEE d MMM').format(parseDay(prog.logs[day.key]!.completed!))}'
+                            '${prog.logs[day.key]!.duration == null ? '' : ' in ${fmtDuration(prog.logs[day.key]!.duration!)}'}'
+                            '. Tap to undo',
+                          ),
+                        )
+                      : FilledButton.icon(
+                          style: FilledButton.styleFrom(
+                            minimumSize: const Size.fromHeight(56),
+                          ),
+                          onPressed: () {
+                            prog.setCompleted(day, dayKey(DateTime.now()));
+                            final secs = prog.logs[day.key]?.duration;
+                            if (secs != null) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(
+                                  content: Text(
+                                    '${day.name} done in ${fmtDuration(secs)}',
+                                  ),
+                                  duration: const Duration(seconds: 4),
+                                ),
+                              );
+                            }
+                            _maybeRemindPhotos();
+                            HapticFeedback.mediumImpact();
+                            timer.stop();
+                            Navigator.pop(context);
+                          },
+                          icon: const Icon(Icons.flag),
+                          label: const Text('Finish workout'),
+                        ),
+                ];
+                return LayoutBuilder(
+                  builder: (context, box) {
+                    if (box.maxWidth < kWideLayout) {
+                      return ListView(
+                        padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+                        children: [
+                          ...exercises,
+                          const SizedBox(height: 24),
+                          ...footer,
+                        ],
+                      );
+                    }
+                    // Wide screen: exercises on the left; how it felt, notes and Finish
+                    // stay in view on the right.
+                    return Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(
+                          child: ListView(
+                            padding: const EdgeInsets.fromLTRB(20, 8, 12, 32),
+                            children: exercises,
+                          ),
+                        ),
+                        SizedBox(
+                          width: math.min(380, box.maxWidth * 0.4),
+                          child: ListView(
+                            padding: const EdgeInsets.fromLTRB(12, 24, 20, 32),
+                            children: footer,
+                          ),
+                        ),
+                      ],
+                    );
+                  },
                 );
               },
             ),
