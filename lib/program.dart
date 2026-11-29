@@ -233,6 +233,8 @@ class ProgramStore extends ChangeNotifier {
 
   /// Bumped when sets are filled programmatically so set rows rebuild their text fields.
   final Map<String, int> fillGen = {};
+  /// Fields filled automatically from an earlier set this session ("k3"/"r3" per exercise key). Not saved.
+  final Map<String, Set<String>> autoFilled = {};
 
   Future<void> load() async {
     final raw = jsonDecode(await rootBundle.loadString(meta.asset));

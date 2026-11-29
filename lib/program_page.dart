@@ -1537,6 +1537,29 @@ class _ExerciseCard extends StatelessWidget {
       return (i < ps.length ? ps[i] : ps.last).kg;
     }
 
+    /// After set [i] is edited, copy its weight (and reps, when the target matches)
+    /// into later sets that are still empty or were filled this way before.
+    void carry(int i, {required bool kg}) {
+      final auto = prog.autoFilled.putIfAbsent(exKey, () => <String>{});
+      auto.remove('${kg ? 'k' : 'r'}$i');
+      final src = sets[i];
+      for (var j = i + 1; j < sets.length; j++) {
+        final t = sets[j];
+        if (t.done) continue;
+        if (kg) {
+          if (t.kg == null || auto.contains('k$j')) {
+            t.kg = src.kg;
+            src.kg == null ? auto.remove('k$j') : auto.add('k$j');
+          }
+        } else if (ex.targetFor(j) == ex.targetFor(i)) {
+          if (t.reps.isEmpty || auto.contains('r$j')) {
+            t.reps = src.reps;
+            src.reps.isEmpty ? auto.remove('r$j') : auto.add('r$j');
+          }
+        }
+      }
+    }
+
     final suggest = _progressionSuggestion(ex, prev?.sets, name: current.name);
     final showNudge =
         suggest != null &&
@@ -1736,8 +1759,11 @@ class _ExerciseCard extends StatelessWidget {
                   ),
                   TextButton(
                     onPressed: () {
-                      for (final s in sets) {
-                        s.kg ??= suggest;
+                      final auto = prog.autoFilled.putIfAbsent(exKey, () => <String>{});
+                      for (var j = 0; j < sets.length; j++) {
+                        if (sets[j].kg != null) continue;
+                        sets[j].kg = suggest;
+                        if (j > 0) auto.add('k$j'); // follows set 1 if you change it
                       }
                       prog.fillGen[exKey] = (prog.fillGen[exKey] ?? 0) + 1;
                       HapticFeedback.selectionClick();
@@ -1772,6 +1798,7 @@ class _ExerciseCard extends StatelessWidget {
                 target: ex.targetFor(i),
                 kgHint: kgHint(i),
                 onChanged: prog.save,
+                onEdited: (kg) => carry(i, kg: kg),
                 restSeconds: rest,
                 restText: ex.rest,
                 onDone: () {
@@ -1818,7 +1845,9 @@ class _SetRow extends StatefulWidget {
   final int? restSeconds;
   final String restText;
   final VoidCallback onChanged, onDone;
+  final void Function(bool kg)? onEdited; // a field was edited by the user
   const _SetRow({
+    this.onEdited,
     super.key,
     required this.index,
     required this.log,
@@ -1838,6 +1867,22 @@ class _SetRowState extends State<_SetRow> {
     text: widget.log.kg == null ? '' : fmtKg(widget.log.kg!),
   );
   late final _reps = TextEditingController(text: widget.log.reps);
+  final _kgFocus = FocusNode(), _repsFocus = FocusNode();
+
+  /// Pick up values copied in from an earlier set (unless the field is being typed in).
+  @override
+  void didUpdateWidget(covariant _SetRow old) {
+    super.didUpdateWidget(old);
+    final log = widget.log;
+    final kgText = log.kg == null ? '' : fmtKg(log.kg!);
+    if (!_kgFocus.hasFocus &&
+        double.tryParse(_kg.text.replaceAll(',', '.')) != log.kg) {
+      _kg.text = kgText;
+    }
+    if (!_repsFocus.hasFocus && _reps.text.trim() != log.reps) {
+      _reps.text = log.reps;
+    }
+  }
 
   String? _flash; // short confirmation shown under the row after ticking
   Timer? _flashTimer;
@@ -1847,6 +1892,8 @@ class _SetRowState extends State<_SetRow> {
     _flashTimer?.cancel();
     _kg.dispose();
     _reps.dispose();
+    _kgFocus.dispose();
+    _repsFocus.dispose();
     super.dispose();
   }
 
@@ -1873,10 +1920,12 @@ class _SetRowState extends State<_SetRow> {
       if (log.reps.isEmpty && short) {
         log.reps = widget.target;
         _reps.text = widget.target;
+        widget.onEdited?.call(false);
       }
       if (log.kg == null && widget.kgHint != null) {
         log.kg = widget.kgHint;
         _kg.text = fmtKg(widget.kgHint!);
+        widget.onEdited?.call(true);
       }
       HapticFeedback.lightImpact();
       widget.onDone();
@@ -1912,6 +1961,7 @@ class _SetRowState extends State<_SetRow> {
             width: 86,
             child: TextField(
               controller: _kg,
+              focusNode: _kgFocus,
               style: fieldStyle,
               keyboardType: const TextInputType.numberWithOptions(
                 decimal: true,
@@ -1930,6 +1980,7 @@ class _SetRowState extends State<_SetRow> {
               ),
               onChanged: (v) {
                 log.kg = double.tryParse(v.replaceAll(',', '.'));
+                widget.onEdited?.call(true);
                 widget.onChanged();
               },
             ),
@@ -1938,6 +1989,7 @@ class _SetRowState extends State<_SetRow> {
           Expanded(
             child: TextField(
               controller: _reps,
+              focusNode: _repsFocus,
               style: fieldStyle,
               decoration: InputDecoration(
                 hintText: short ? widget.target : 'reps',
@@ -1950,6 +2002,7 @@ class _SetRowState extends State<_SetRow> {
               ),
               onChanged: (v) {
                 log.reps = v.trim();
+                widget.onEdited?.call(false);
                 widget.onChanged();
               },
             ),
