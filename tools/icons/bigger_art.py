@@ -1,4 +1,4 @@
-"""Regenerate the app icon set: bigger G and barbell (v2.5.3), small gap between the plates (v2.5.4).
+"""Regenerate the app icon set: bigger G and barbell (v2.5.3), small gap between the plates (v2.5.4), thicker bar (v2.5.5).
 
 Reads the D1 source (current_icon_D1.svg), scales the barbell about the centre and
 draws the G larger, then writes assets/icon/{icon,foreground}.svg and the PNGs.
@@ -11,6 +11,7 @@ BAR = float(sys.argv[1]) if len(sys.argv) > 1 else 1.06   # barbell scale
 G = float(sys.argv[2]) if len(sys.argv) > 2 else 0.95     # G scale (was 0.838)
 FG = float(sys.argv[3]) if len(sys.argv) > 3 else 0.68    # adaptive foreground scale (was 0.62)
 OUT = sys.argv[4] if len(sys.argv) > 4 else 'assets/icon'
+T = float(sys.argv[5]) if len(sys.argv) > 5 else 1.5        # bar thickness (v2.5.5: 1.5)
 
 GAP = 7  # space between the two plates on each side (icon units of 1024)
 src = open('tools/icons/current_icon_D1.svg').read()
@@ -20,12 +21,16 @@ def rr(x, y, w, h):
     return f'<rect x="{x:.1f}" y="{y:.1f}" width="{w:.1f}" height="{h:.1f}" rx="{min(w, h)/2:.1f}" fill="#181B1F"/>'
 
 # Barbell: bar, then on each side a collar, the big plate, a small gap and the small plate.
+# A thicker bar also makes the plates a little chunkier.
+pw, ph = 1 + (T - 1) * 0.18, 1 + (T - 1) * 0.45
+wi, hi, wo, ho, wc, hc = 66 * pw, 250 * ph, 48 * pw, 176 * ph, 22 * pw, 92 * ph
+bh = 38 * T
 edge = 227.0                 # inner face of the big plate (left side)
-outer_x = edge - 66 - GAP - 48
+outer_x = edge - wi - GAP - wo
 bar_x = outer_x - 26
-rects = rr(bar_x, 512 - 19, 1024 - 2 * bar_x, 38)
+rects = rr(bar_x, 512 - bh / 2, 1024 - 2 * bar_x, bh)
 for flip in (False, True):
-    for x, w, h in ((edge - 6, 22, 92), (edge - 66, 66, 250), (outer_x, 48, 176)):
+    for x, w, h in ((edge - 6, wc, hc), (edge - wi, wi, hi), (outer_x, wo, ho)):
         rects += rr(1024 - x - w if flip else x, 512 - h / 2, w, h)
 # glyph centre in font units: x 233.5, y 350 -> keep it on the icon centre (512, 512)
 gpath = (f'<path d="{path}" fill="#EDEFEA" stroke="#E5383B" stroke-width="40.6" stroke-linejoin="round" '
