@@ -180,6 +180,9 @@ ThemeData buildTheme() {
       labelStyle: const TextStyle(fontFamily: body, fontSize: 12.5, color: C.chalk),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
       padding: const EdgeInsets.symmetric(horizontal: 4),
+      // Keep an icon snug against its label (the default box leaves a wide gap).
+      labelPadding: const EdgeInsets.symmetric(horizontal: 6),
+      avatarBoxConstraints: const BoxConstraints.tightFor(width: 18, height: 18),
     ),
     dialogTheme: DialogThemeData(
       backgroundColor: C.mat,
