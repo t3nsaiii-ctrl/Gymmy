@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart' show rootBundle;
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -27,6 +28,7 @@ class Food {
   final String? barcode;
   final Macros per100;
   final double? servingG;
+  final bool ml; // a drink measured in ml (nutrition per 100 mL)
   const Food({
     required this.id,
     required this.name,
@@ -34,10 +36,12 @@ class Food {
     this.barcode,
     required this.per100,
     this.servingG,
+    this.ml = false,
   });
 
   String get label => brand.isEmpty ? name : '$name, $brand';
-  bool get isGeneric => id.startsWith('gen:');
+  String get unit => ml ? 'ml' : 'g';
+  bool get isGeneric => id.startsWith('gen:') || id.startsWith('afcd:');
   Macros forGrams(double g) => per100 * (g / 100);
 
   Map<String, dynamic> toJson() => {
@@ -47,6 +51,7 @@ class Food {
     if (barcode != null) 'bc': barcode,
     'm': per100.toJson(),
     if (servingG != null) 's': servingG,
+    if (ml) 'ml': true,
   };
   factory Food.fromJson(Map<String, dynamic> j) => Food(
     id: j['id'] as String,
@@ -55,6 +60,7 @@ class Food {
     barcode: j['bc'] as String?,
     per100: Macros.fromJson(j['m'] as List),
     servingG: (j['s'] as num?)?.toDouble(),
+    ml: j['ml'] == true,
   );
 }
 
@@ -105,8 +111,10 @@ class FoodEntry {
   String? ref; // food id or "recipe:<id>"; null for quick add
   double amount; // grams, or servings when [servings] is true
   bool servings;
+  String unit; // 'g' or 'ml' when not servings
   Macros macros;
   FoodEntry({
+    this.unit = 'g',
     required this.id,
     required this.meal,
     required this.name,
@@ -119,7 +127,7 @@ class FoodEntry {
   String get amountLabel {
     if (ref == null) return 'Quick add';
     final a = amount == amount.roundToDouble() ? amount.toStringAsFixed(0) : amount.toStringAsFixed(1);
-    return servings ? '$a serving${amount == 1 ? '' : 's'}' : '$a g';
+    return servings ? '$a serving${amount == 1 ? '' : 's'}' : '$a $unit';
   }
 
   Map<String, dynamic> toJson() => {
@@ -129,6 +137,7 @@ class FoodEntry {
     if (ref != null) 'r': ref,
     'a': amount,
     if (servings) 'sv': true,
+    if (unit != 'g') 'u': unit,
     'm': macros.toJson(),
   };
   factory FoodEntry.fromJson(Map<String, dynamic> j) => FoodEntry(
@@ -138,6 +147,7 @@ class FoodEntry {
     ref: j['r'] as String?,
     amount: (j['a'] as num).toDouble(),
     servings: j['sv'] == true,
+    unit: j['u'] as String? ?? 'g',
     macros: Macros.fromJson(j['m'] as List),
   );
 }
@@ -171,6 +181,7 @@ class FoodStore extends ChangeNotifier {
   Future<void> load(SharedPreferences p) async {
     _p = p;
     read();
+    await loadAfcd();
   }
 
   void read() {
@@ -229,7 +240,15 @@ class FoodStore extends ChangeNotifier {
     remember(food);
     addEntry(
       day,
-      FoodEntry(id: newId(), meal: meal, name: food.label, ref: food.id, amount: grams, macros: food.forGrams(grams)),
+      FoodEntry(
+        id: newId(),
+        meal: meal,
+        name: food.label,
+        ref: food.id,
+        amount: grams,
+        unit: food.unit,
+        macros: food.forGrams(grams),
+      ),
     );
   }
 
@@ -268,6 +287,11 @@ class FoodStore extends ChangeNotifier {
   Food? foodById(String id) {
     for (final f in saved) {
       if (f.id == id) return f;
+    }
+    if (id.startsWith('afcd:')) {
+      for (final f in afcdFoods) {
+        if (f.id == id) return f;
+      }
     }
     for (final f in genericFoods) {
       if (f.id == id) return f;
@@ -647,18 +671,80 @@ final genericFoods = <Food>[
   _g('Sugar', 387, 0, 100, 0),
 ];
 
-/// Local matches: saved foods first, then everyday foods.
-List<Food> localSearch(FoodStore s, String q) {
-  final words = q.toLowerCase().split(RegExp(r'\s+')).where((w) => w.isNotEmpty).toList();
-  bool hit(Food f) {
-    final t = f.label.toLowerCase();
-    return words.every(t.contains);
-  }
+// ---------------------------------------------------------------------------
+// Australian Food Composition Database (FSANZ, Release 3), bundled for offline use.
+// Built by tools/afcd/build_afcd.py into assets/afcd.json.
+// ---------------------------------------------------------------------------
 
-  final out = <Food>[];
-  final ids = <String>{};
-  for (final f in [...s.saved, ...genericFoods]) {
-    if ((words.isEmpty || hit(f)) && ids.add(f.id)) out.add(f);
+List<Food> afcdFoods = [];
+const afcdCredit = 'Australian Food Composition Database, Food Standards Australia New Zealand';
+
+Future<void> loadAfcd() async {
+  if (afcdFoods.isNotEmpty) return;
+  try {
+    final j = jsonDecode(await rootBundle.loadString('assets/afcd.json')) as Map<String, dynamic>;
+    afcdFoods = [
+      for (final f in j['foods'] as List)
+        Food(
+          id: 'afcd:${f[0]}',
+          name: f[1] as String,
+          per100: Macros((f[2] as num).toDouble(), (f[3] as num).toDouble(), (f[4] as num).toDouble(), (f[5] as num).toDouble()),
+          ml: f[6] == 1,
+        ),
+    ];
+  } catch (e) {
+    debugPrint('AFCD not loaded: $e');
   }
-  return out;
+}
+
+List<String> _words(String q) => q.toLowerCase().split(RegExp(r'[\s,]+')).where((w) => w.isNotEmpty).toList();
+
+/// How well a food name matches the search words (higher is better); null if not every word matches.
+double? matchScore(String name, List<String> words) {
+  final n = name.toLowerCase();
+  if (words.isEmpty) return 0;
+  var score = 0.0;
+  for (final w in words) {
+    final i = n.indexOf(w);
+    if (i < 0) return null;
+    if (RegExp('(^|[^a-z])${RegExp.escape(w)}([^a-z]|\$)').hasMatch(n)) score += 2; // whole word
+    score += 1 - i / (n.length + 1); // earlier is better
+  }
+  if (n.startsWith(words.first)) score += 3;
+  // Push less likely versions down, unless you searched for them.
+  for (final odd in _unlikely) {
+    if (n.contains(odd) && !words.any(odd.contains)) score -= 1.5;
+  }
+  return score - n.length / 200; // prefer shorter, plainer names
+}
+
+const _unlikely = ['powder', 'human', 'infant', 'yolk', 'chip', 'dried', 'dehydrated', 'concentrate', 'canned', 'skin & fat'];
+
+List<Food> _ranked(Iterable<Food> foods, List<String> words) {
+  final scored = <(Food, double)>[];
+  for (final f in foods) {
+    final sc = matchScore(f.label, words);
+    if (sc != null) scored.add((f, sc));
+  }
+  scored.sort((a, b) => b.$2.compareTo(a.$2));
+  return [for (final x in scored) x.$1];
+}
+
+/// Your saved foods that match (in your order when not searching).
+List<Food> savedMatches(FoodStore s, String q) {
+  final w = _words(q);
+  return w.isEmpty ? s.saved : _ranked(s.saved, w);
+}
+
+/// Australian foods that match, best first (none when not searching).
+List<Food> afcdMatches(String q, {Set<String> skip = const {}}) {
+  final w = _words(q);
+  if (w.isEmpty) return const [];
+  return _ranked(afcdFoods.where((f) => !skip.contains(f.id)), w);
+}
+
+/// Local matches: saved foods first, then Australian foods.
+List<Food> localSearch(FoodStore s, String q) {
+  final saved = savedMatches(s, q);
+  return [...saved, ...afcdMatches(q, skip: saved.map((f) => f.id).toSet())];
 }

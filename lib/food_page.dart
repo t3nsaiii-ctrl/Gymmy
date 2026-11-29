@@ -99,6 +99,7 @@ class _FoodPageState extends State<FoodPage> {
       // If the food or recipe has gone, scale what was logged.
       fallbackPerUnit: e.amount > 0 ? e.macros * (1 / e.amount) : null,
       servings: e.servings,
+      unitHint: e.unit,
       meal: e.meal,
       initial: e.amount,
       editing: true,
@@ -690,15 +691,14 @@ class _AddFoodPageState extends State<AddFoodPage> {
   Widget build(BuildContext context) {
     final tt = Theme.of(context).textTheme;
     final q = _q.text.trim();
-    final local = localSearch(food, q);
     final words = q.toLowerCase().split(RegExp(r'\s+')).where((w) => w.isNotEmpty);
     final recipes = widget.pickOnly
         ? <Recipe>[]
         : food.recipes.where((r) => words.every(r.name.toLowerCase().contains)).toList();
-    final localIds = local.map((f) => f.id).toSet();
+    final saved = q.isEmpty ? food.saved.take(20).toList() : savedMatches(food, q);
+    final australian = afcdMatches(q, skip: saved.map((f) => f.id).toSet());
+    final localIds = {...saved.map((f) => f.id), ...australian.map((f) => f.id)};
     final online = _online.where((f) => !localIds.contains(f.id)).toList();
-    final saved = q.isEmpty ? local.where((f) => !f.isGeneric).take(20).toList() : local.where((f) => !f.isGeneric).toList();
-    final generic = local.where((f) => f.isGeneric).toList();
 
     Widget section(String t) => Padding(
       padding: const EdgeInsets.fromLTRB(4, 16, 4, 6),
@@ -784,8 +784,12 @@ class _AddFoodPageState extends State<AddFoodPage> {
                   section(q.isEmpty ? 'Recent' : 'Your foods'),
                   for (final f in saved) _foodTile(f),
                 ],
+                if (australian.isNotEmpty) ...[
+                  section('Australian foods'),
+                  for (final f in australian.take(q.length < 3 ? 8 : 25)) _foodTile(f),
+                ],
                 if (q.length >= 3) ...[
-                  section('Open Food Facts'),
+                  section('Packaged products (Open Food Facts)'),
                   if (_error != null)
                     Padding(
                       padding: const EdgeInsets.fromLTRB(8, 4, 8, 4),
@@ -806,10 +810,13 @@ class _AddFoodPageState extends State<AddFoodPage> {
                   else
                     for (final f in online.take(30)) _foodTile(f),
                 ],
-                if (generic.isNotEmpty) ...[
-                  section('Everyday foods (typical values)'),
-                  for (final f in (q.isEmpty ? generic : generic.take(12))) _foodTile(f),
-                ],
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(4, 20, 4, 0),
+                  child: Text(
+                    'Australian foods: $afcdCredit. Packaged products: Open Food Facts.',
+                    style: tt.labelSmall?.copyWith(color: C.dust.withValues(alpha: 0.7)),
+                  ),
+                ),
               ],
             ),
           ),
@@ -822,7 +829,7 @@ class _AddFoodPageState extends State<AddFoodPage> {
     title: f.name,
     subtitle: [
       if (f.brand.isNotEmpty) f.brand,
-      '${_n(f.per100.kcal)} kcal, ${_g(f.per100.protein)} g protein per 100 g',
+      '${_n(f.per100.kcal)} kcal, ${_g(f.per100.protein)} g protein per 100 ${f.unit}',
     ].join(' · '),
     onTap: () => _pick(f),
   );
@@ -984,6 +991,7 @@ Future<AmountResult?> showAmountSheet(
   double? initial,
   bool editing = false,
   String? action,
+  String unitHint = 'g',
 }) {
   final isServings = recipe != null || servings;
   return showModalBottomSheet<AmountResult>(
@@ -991,7 +999,7 @@ Future<AmountResult?> showAmountSheet(
     isScrollControlled: true,
     showDragHandle: true,
     builder: (ctx) {
-      final start = initial ?? (isServings ? 1 : (food?.servingG ?? 100));
+      final start = initial ?? (isServings ? 1 : (food?.servingG ?? (food?.ml == true ? 250 : 100)));
       final c = TextEditingController(text: _g(start));
       var m = meal;
       return StatefulBuilder(
@@ -1035,7 +1043,7 @@ Future<AmountResult?> showAmountSheet(
                         keyboardType: const TextInputType.numberWithOptions(decimal: true),
                         inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]'))],
                         style: numeral(26),
-                        decoration: InputDecoration(suffixText: isServings ? 'serv.' : 'g'),
+                        decoration: InputDecoration(suffixText: isServings ? 'serv.' : (food?.unit ?? unitHint)),
                         onChanged: (_) => set(() {}),
                       ),
                     ),
@@ -1066,11 +1074,18 @@ Future<AmountResult?> showAmountSheet(
                     scrollDirection: Axis.horizontal,
                     child: Row(
                       children: [
-                        if (food?.servingG != null) chip('1 serving (${_g(food!.servingG!)} g)', food.servingG!),
-                        chip('50 g', 50),
-                        chip('100 g', 100),
-                        chip('150 g', 150),
-                        chip('200 g', 200),
+                        if (food?.servingG != null) chip('1 serving (${_g(food!.servingG!)} ${food.unit})', food.servingG!),
+                        if (food?.ml == true) ...[
+                          chip('Small 250 ml', 250),
+                          chip('Regular 350 ml', 350),
+                          chip('Large 450 ml', 450),
+                          chip('100 ml', 100),
+                        ] else ...[
+                          chip('50 g', 50),
+                          chip('100 g', 100),
+                          chip('150 g', 150),
+                          chip('200 g', 200),
+                        ],
                       ],
                     ),
                   ),
@@ -1691,7 +1706,7 @@ class _RecipeEditorState extends State<RecipeEditor> {
                       controller: _grams[i],
                       keyboardType: const TextInputType.numberWithOptions(decimal: true),
                       inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]'))],
-                      decoration: const InputDecoration(suffixText: 'g'),
+                      decoration: InputDecoration(suffixText: _r.ingredients[i].food.unit),
                       onChanged: (v) => setState(() => _r.ingredients[i].grams = _num(v) ?? 0),
                     ),
                   ),
