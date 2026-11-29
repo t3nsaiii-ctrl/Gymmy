@@ -173,11 +173,11 @@ class ProgramPage extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   ClipRRect(
-                    borderRadius: BorderRadius.circular(8),
+                    borderRadius: BorderRadius.circular(10),
                     child: Image.asset(
                       'assets/icon/mark.png',
-                      width: 30,
-                      height: 30,
+                      width: 40,
+                      height: 40,
                       semanticLabel: 'Gymmy',
                     ),
                   ),
