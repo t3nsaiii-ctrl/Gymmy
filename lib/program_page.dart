@@ -652,11 +652,14 @@ class _PinOnScrollState extends State<_PinOnScroll> {
           right: 0,
           child: IgnorePointer(
             ignoring: !show,
-            child: AnimatedSlide(
-              offset: show ? Offset.zero : const Offset(0, -1.3),
-              duration: const Duration(milliseconds: 220),
-              curve: Curves.easeOutCubic,
-              child: widget.pinned ?? const SizedBox.shrink(),
+            // Clip so the hidden bar can't show above the page (over the app bar).
+            child: ClipRect(
+              child: AnimatedSlide(
+                offset: show ? Offset.zero : const Offset(0, -1.05),
+                duration: const Duration(milliseconds: 220),
+                curve: Curves.easeOutCubic,
+                child: widget.pinned ?? const SizedBox.shrink(),
+              ),
             ),
           ),
         ),
@@ -682,7 +685,7 @@ class _PinnedWorkout extends StatelessWidget {
         ? 'Week ${day.week}, day ${day.day}'
         : '${fmtDuration((DateTime.now().millisecondsSinceEpoch - started) ~/ 1000)} so far';
     return Padding(
-      padding: const EdgeInsets.fromLTRB(12, 6, 12, 0),
+      padding: const EdgeInsets.fromLTRB(12, 6, 12, 10), // room for the shadow inside the clip
       child: Material(
         color: C.red,
         elevation: 6,
