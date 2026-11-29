@@ -294,5 +294,12 @@ class AppStore extends ChangeNotifier {
   }
 }
 
+/// "52 min", "1 h 5 min".
+String fmtDuration(int seconds) {
+  final m = (seconds / 60).round();
+  if (m < 60) return '${m < 1 ? 1 : m} min';
+  return '${m ~/ 60} h${m % 60 == 0 ? '' : ' ${m % 60} min'}';
+}
+
 String fmtKg(double v) =>
     v == v.roundToDouble() ? v.toStringAsFixed(0) : v.toStringAsFixed(1);

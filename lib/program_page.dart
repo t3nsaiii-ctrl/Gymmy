@@ -1212,9 +1212,14 @@ class ProgramDayPage extends StatelessWidget {
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              'Week ${day.week}, day ${day.day}',
-              style: tt.labelMedium?.copyWith(color: C.dust),
+            Row(
+              children: [
+                Text(
+                  'Week ${day.week}, day ${day.day}',
+                  style: tt.labelMedium?.copyWith(color: C.dust),
+                ),
+                _SessionClock(prog: prog, day: day),
+              ],
             ),
             Text(day.name, style: numeral(32)),
           ],
@@ -1298,7 +1303,9 @@ class ProgramDayPage extends StatelessWidget {
                               color: C.green,
                             ),
                             label: Text(
-                              'Finished ${DateFormat('EEE d MMM').format(parseDay(prog.logs[day.key]!.completed!))}. Tap to undo',
+                              'Finished ${DateFormat('EEE d MMM').format(parseDay(prog.logs[day.key]!.completed!))}'
+                              '${prog.logs[day.key]!.duration == null ? '' : ' in ${fmtDuration(prog.logs[day.key]!.duration!)}'}'
+                              '. Tap to undo',
                             ),
                           )
                         : FilledButton.icon(
@@ -1307,6 +1314,15 @@ class ProgramDayPage extends StatelessWidget {
                             ),
                             onPressed: () {
                               prog.setCompleted(day, dayKey(DateTime.now()));
+                              final secs = prog.logs[day.key]?.duration;
+                              if (secs != null) {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(
+                                    content: Text('${day.name} done in ${fmtDuration(secs)}'),
+                                    duration: const Duration(seconds: 4),
+                                  ),
+                                );
+                              }
                               _maybeRemindPhotos();
                               HapticFeedback.mediumImpact();
                               timer.stop();
@@ -1322,6 +1338,62 @@ class ProgramDayPage extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// Session length next to the week/day: "23 min so far" from the first ticked set,
+/// "took 52 min" once finished.
+class _SessionClock extends StatefulWidget {
+  final ProgramStore prog;
+  final ProgDay day;
+  const _SessionClock({required this.prog, required this.day});
+  @override
+  State<_SessionClock> createState() => _SessionClockState();
+}
+
+class _SessionClockState extends State<_SessionClock> {
+  Timer? _tick;
+
+  @override
+  void initState() {
+    super.initState();
+    _tick = Timer.periodic(const Duration(seconds: 20), (_) {
+      if (mounted) setState(() {});
+    });
+  }
+
+  @override
+  void dispose() {
+    _tick?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: widget.prog,
+      builder: (context, _) {
+        final l = widget.prog.logs[widget.day.key];
+        String? text;
+        if (l?.completed != null) {
+          if (l!.duration != null) text = 'took ${fmtDuration(l.duration!)}';
+        } else if (l?.started != null) {
+          text = '${fmtDuration((DateTime.now().millisecondsSinceEpoch - l!.started!) ~/ 1000)} so far';
+        }
+        if (text == null) return const SizedBox.shrink();
+        return Padding(
+          padding: const EdgeInsets.only(left: 8),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(Icons.schedule, size: 13, color: C.dust),
+              const SizedBox(width: 3),
+              Text(text, style: Theme.of(context).textTheme.labelMedium?.copyWith(color: C.dust)),
+            ],
+          ),
+        );
+      },
     );
   }
 }

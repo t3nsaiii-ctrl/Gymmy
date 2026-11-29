@@ -204,6 +204,9 @@ class DayLog {
   int? feel; // 1 (weak) .. 6 (strong)
   final Map<String, String> swaps; // "group.exercise" -> exercise done instead (this workout only)
   final Map<String, String> pairs; // "group.exercise" -> superset partner added (this workout only)
+  int? started; // ms since epoch: first set ticked
+  int? lastTick; // ms since epoch: most recent set ticked
+  int? duration; // seconds, set when the workout is finished
   DayLog({
     this.completed,
     Map<String, List<SetLog>>? sets,
@@ -211,6 +214,9 @@ class DayLog {
     this.feel,
     Map<String, String>? swaps,
     Map<String, String>? pairs,
+    this.started,
+    this.lastTick,
+    this.duration,
   }) : sets = sets ?? {},
        swaps = swaps ?? {},
        pairs = pairs ?? {};
@@ -221,6 +227,9 @@ class DayLog {
     if (feel != null) 'f': feel,
     if (swaps.isNotEmpty) 'w': swaps,
     if (pairs.isNotEmpty) 'p': pairs,
+    if (started != null) 'st': started,
+    if (lastTick != null) 'lt': lastTick,
+    if (duration != null) 'du': duration,
   };
   factory DayLog.fromJson(Map<String, dynamic> j) => DayLog(
     completed: j['c'] as String?,
@@ -231,7 +240,12 @@ class DayLog {
     feel: j['f'] as int?,
     swaps: (j['w'] as Map<String, dynamic>?)?.map((k, v) => MapEntry(k, v as String)),
     pairs: (j['p'] as Map<String, dynamic>?)?.map((k, v) => MapEntry(k, v as String)),
+    started: j['st'] as int?,
+    lastTick: j['lt'] as int?,
+    duration: j['du'] as int?,
   );
+
+  int get doneSets => sets.values.fold(0, (n, l) => n + l.where((s) => s.done).length);
 }
 
 /// "Rest of program" swap: [from] is replaced by [to] for days with index >= [start]
@@ -270,6 +284,9 @@ class ProgramStore extends ChangeNotifier {
   /// Fields filled automatically from an earlier set this session ("k3"/"r3" per exercise key). Not saved.
   final Map<String, Set<String>> autoFilled = {};
 
+  /// Ticked sets per day as of the last save, to spot new ticks for session timing.
+  final Map<String, int> _doneCounts = {};
+
   Future<void> load() async {
     final raw = jsonDecode(await rootBundle.loadString(meta.asset));
     weeks = (raw['weeks'] as List)
@@ -287,6 +304,9 @@ class ProgramStore extends ChangeNotifier {
         (k, v) => MapEntry(k, DayLog.fromJson(v as Map<String, dynamic>)),
       );
     }
+    _doneCounts
+      ..clear()
+      ..addAll(logs.map((k, v) => MapEntry(k, v.doneSets)));
     swapRules = [];
     final r = _p.getString(_rulesKey);
     if (r != null) {
@@ -481,6 +501,21 @@ class ProgramStore extends ChangeNotifier {
   }
 
   void save() {
+    // Session timing: starts at the first ticked set, tracks the latest tick.
+    final now = DateTime.now().millisecondsSinceEpoch;
+    for (final MapEntry(:key, value: l) in logs.entries) {
+      final done = l.doneSets;
+      if (l.completed == null) {
+        if (done == 0) {
+          l.started = null;
+          l.lastTick = null;
+        } else {
+          l.started ??= now;
+          if (done > (_doneCounts[key] ?? 0) || l.lastTick == null) l.lastTick = now;
+        }
+      }
+      _doneCounts[key] = done;
+    }
     logs.removeWhere(
       (k, v) =>
           v.completed == null &&
@@ -505,8 +540,21 @@ class ProgramStore extends ChangeNotifier {
   }
 
   void setCompleted(ProgDay d, String? date) {
-    logFor(d).completed = date;
+    final l = logFor(d);
+    l.completed = date;
+    l.duration = date == null ? null : _sessionSeconds(l);
     save();
+  }
+
+  /// First tick to finish. If Finish was tapped long after the last tick
+  /// (forgot to finish), count to the last tick instead.
+  int? _sessionSeconds(DayLog l) {
+    final start = l.started;
+    if (start == null) return null;
+    var end = DateTime.now().millisecondsSinceEpoch;
+    final last = l.lastTick;
+    if (last != null && end - last > 30 * 60 * 1000) end = last;
+    return ((end - start) / 1000).round();
   }
 
   /// Logged sets for an exercise name in earlier program days (most recent first).
