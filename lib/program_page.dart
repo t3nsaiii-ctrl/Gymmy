@@ -2302,13 +2302,16 @@ class _ExerciseCard extends StatelessWidget {
             prog.save();
           },
         )
-      else if (!embedded)
+      else if (!embedded) ...[
         for (var i = 0; i < sets.length; i++)
           _SetRow(
             key: ValueKey('$exKey.$i.${prog.fillGen[exKey] ?? 0}'),
             index: i,
+            number: _setNumber(sets, i),
             log: sets[i],
-            target: ex.targetFor(i),
+            target: i < ex.setCount
+                ? ex.targetFor(i)
+                : ex.targetFor(ex.setCount - 1),
             kgHint: slot.kgHint(i),
             onChanged: prog.save,
             onEdited: (kg) => _carry(prog, slot, i, kg: kg),
@@ -2317,7 +2320,29 @@ class _ExerciseCard extends StatelessWidget {
             onDone: () {
               if (rest != null) timer.start(rest);
             },
+            onType: (t) {
+              sets[i].type = t;
+              prog.save();
+            },
+            // Only sets you added can be removed; the program's own sets stay.
+            onRemove: i < ex.setCount
+                ? null
+                : () {
+                    sets.removeAt(i);
+                    prog.fillGen[exKey] = (prog.fillGen[exKey] ?? 0) + 1;
+                    prog.save();
+                  },
           ),
+        _AddSetButton(
+          label: 'Add set',
+          onTap: () {
+            final last = sets.isEmpty ? null : sets.last;
+            sets.add(SetLog(kg: last?.kg, reps: last?.reps ?? ''));
+            HapticFeedback.selectionClick();
+            prog.save();
+          },
+        ),
+      ],
     ];
 
     final column = Column(
@@ -2338,6 +2363,44 @@ class _ExerciseCard extends StatelessWidget {
       child: column,
     );
   }
+}
+
+/// Set number shown on the left: work sets count 1, 2, 3...; warm-up, drop and failure sets show W, D, F.
+String _setNumber(List<SetLog> sets, int i) {
+  final t = sets[i].type;
+  if (t.isNotEmpty)
+    return setTypes
+        .firstWhere((x) => x.$1 == t, orElse: () => setTypes.first)
+        .$3;
+  return '${sets.take(i + 1).where((s) => s.type.isEmpty).length}';
+}
+
+Color _setTypeColor(String t) => switch (t) {
+  'w' => C.yellow,
+  'd' => C.blue,
+  'f' => C.red,
+  _ => C.dust,
+};
+
+/// "+ Add set" / "+ Add round" at the bottom left of a card.
+class _AddSetButton extends StatelessWidget {
+  final String label;
+  final VoidCallback onTap;
+  const _AddSetButton({required this.label, required this.onTap});
+  @override
+  Widget build(BuildContext context) => Align(
+    alignment: Alignment.centerLeft,
+    child: TextButton.icon(
+      onPressed: onTap,
+      style: TextButton.styleFrom(
+        foregroundColor: C.dust,
+        visualDensity: VisualDensity.compact,
+        padding: const EdgeInsets.symmetric(horizontal: 4),
+      ),
+      icon: const Icon(Icons.add, size: 18),
+      label: Text(label),
+    ),
+  );
 }
 
 /// A superset or circuit in one card: each exercise's details, then rounds where
@@ -2541,6 +2604,17 @@ class _SupersetCardState extends State<_SupersetCard> {
                 ),
               ),
           ],
+          _AddSetButton(
+            label: 'Add round',
+            onTap: () {
+              for (final s in slots) {
+                final last = s.sets.isEmpty ? null : s.sets.last;
+                s.sets.add(SetLog(kg: last?.kg, reps: last?.reps ?? ''));
+              }
+              HapticFeedback.selectionClick();
+              prog.save();
+            },
+          ),
         ],
       ),
     );
@@ -2585,6 +2659,8 @@ double? _progressionSuggestion(
   List<SetLog>? prev, {
   String? name,
 }) {
+  // Only work sets count (not warm-up, drop or failure sets).
+  prev = prev?.where((s) => s.type.isEmpty).toList();
   if (prev == null || prev.isEmpty || prev.length < ex.setCount) return null;
   double best = 0;
   for (var j = 0; j < prev.length; j++) {
@@ -2620,7 +2696,14 @@ class _SetRow extends StatefulWidget {
   final void Function(bool kg)? onEdited; // a field was edited by the user
   final bool showTick; // false in a superset round (one tick for the round)
   final String? lead; // shown instead of the set number ("A1")
+  final String? number; // "1", "2", "W", "D"... (defaults to index + 1)
+  final ValueChanged<String>?
+  onType; // set type chosen from the set-number menu
+  final VoidCallback? onRemove; // only for sets you added
   const _SetRow({
+    this.number,
+    this.onType,
+    this.onRemove,
     this.onEdited,
     this.showTick = true,
     this.lead,
@@ -2639,6 +2722,104 @@ class _SetRow extends StatefulWidget {
 }
 
 class _SetRowState extends State<_SetRow> {
+  /// Tap the set number to mark it as a warm-up, drop or failure set (or remove a set you added).
+  Widget _setNumberMenu(SetLog log) {
+    final typed = log.type.isNotEmpty;
+    final label = widget.number ?? '${widget.index + 1}';
+    return SizedBox(
+      width: 34,
+      child: PopupMenuButton<String>(
+        tooltip: 'Set type',
+        padding: EdgeInsets.zero,
+        position: PopupMenuPosition.under,
+        color: C.mat,
+        onSelected: (v) {
+          if (v == 'remove') {
+            widget.onRemove?.call();
+          } else {
+            widget.onType?.call(v);
+          }
+        },
+        itemBuilder: (context) => [
+          for (final (key, name, letter) in setTypes)
+            PopupMenuItem(
+              value: key,
+              child: Row(
+                children: [
+                  Container(
+                    width: 24,
+                    height: 24,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: key.isEmpty
+                          ? C.steel
+                          : _setTypeColor(key).withValues(alpha: 0.2),
+                      borderRadius: BorderRadius.circular(6),
+                    ),
+                    child: Text(
+                      key.isEmpty ? '${widget.index + 1}' : letter,
+                      style: numeral(
+                        15,
+                        color: key.isEmpty ? C.chalk : _setTypeColor(key),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Text(
+                    name,
+                    style: TextStyle(
+                      fontWeight: log.type == key
+                          ? FontWeight.w700
+                          : FontWeight.w400,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          if (widget.onRemove != null) ...[
+            const PopupMenuDivider(),
+            const PopupMenuItem(
+              value: 'remove',
+              child: Row(
+                children: [
+                  Icon(Icons.delete_outline, size: 22, color: C.red),
+                  SizedBox(width: 12),
+                  Text('Remove set', style: TextStyle(color: C.red)),
+                ],
+              ),
+            ),
+          ],
+        ],
+        child: Container(
+          height: 30,
+          alignment: Alignment.centerLeft,
+          child: typed
+              ? Container(
+                  width: 24,
+                  height: 24,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: _setTypeColor(log.type).withValues(alpha: 0.2),
+                    borderRadius: BorderRadius.circular(6),
+                  ),
+                  child: Text(
+                    label,
+                    style: numeral(16, color: _setTypeColor(log.type)),
+                  ),
+                )
+              : Text(
+                  label,
+                  style: numeral(
+                    20,
+                    color: log.done ? C.green : C.dust,
+                    w: FontWeight.w600,
+                  ),
+                ),
+        ),
+      ),
+    );
+  }
+
   late final _kg = TextEditingController(
     text: widget.log.kg == null ? '' : fmtKg(widget.log.kg!),
   );
@@ -2722,19 +2903,22 @@ class _SetRowState extends State<_SetRow> {
       padding: const EdgeInsets.symmetric(vertical: 3),
       child: Row(
         children: [
-          SizedBox(
-            width: widget.lead == null ? 30 : 28,
-            child: Text(
-              widget.lead ?? '${widget.index + 1}',
-              style: widget.lead == null
-                  ? numeral(
-                      20,
-                      color: log.done ? C.green : C.dust,
-                      w: FontWeight.w600,
-                    )
-                  : numeral(15, color: C.blue, w: FontWeight.w600),
+          if (widget.lead == null && widget.onType != null)
+            _setNumberMenu(log)
+          else
+            SizedBox(
+              width: widget.lead == null ? 30 : 28,
+              child: Text(
+                widget.lead ?? widget.number ?? '${widget.index + 1}',
+                style: widget.lead == null
+                    ? numeral(
+                        20,
+                        color: log.done ? C.green : C.dust,
+                        w: FontWeight.w600,
+                      )
+                    : numeral(15, color: C.blue, w: FontWeight.w600),
+              ),
             ),
-          ),
           SizedBox(
             width: 86,
             child: TextField(

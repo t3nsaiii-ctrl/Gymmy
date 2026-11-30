@@ -33,7 +33,10 @@ class ProgExercise {
 
   /// Number of work-set rows to show (upper bound of a range, min 1).
   int get setCount {
-    final nums = RegExp(r'\d+').allMatches(sets).map((m) => int.parse(m.group(0)!)).toList();
+    final nums = RegExp(r'\d+')
+        .allMatches(sets)
+        .map((m) => int.parse(m.group(0)!))
+        .toList();
     if (nums.isEmpty) return 1;
     return nums.last.clamp(1, 12);
   }
@@ -41,7 +44,8 @@ class ProgExercise {
   /// Target reps for set [i] when the program lists them per set
   /// ("Set 1 - 10 reps Set 2 - 8 reps ..."), otherwise the overall reps text.
   String targetFor(int i) {
-    final per = RegExp(r'Set\s*(\d+)\s*-\s*([^S]+?)(?=\s*Set\s*\d|$)').allMatches(reps);
+    final per = RegExp(r'Set\s*(\d+)\s*-\s*([^S]+?)(?=\s*Set\s*\d|$)')
+        .allMatches(reps);
     for (final m in per) {
       if (int.parse(m.group(1)!) == i + 1) return m.group(2)!.trim();
     }
@@ -51,7 +55,10 @@ class ProgExercise {
   /// Short reps label: "15, 10, 8, 5 reps" when the program lists reps per set.
   String get repsLabel {
     if (!RegExp(r'Set\s*1\s*-').hasMatch(reps)) return reps;
-    final t = [for (var i = 0; i < setCount; i++) targetFor(i).replaceAll(RegExp(r'\s*reps?'), '')];
+    final t = [
+      for (var i = 0; i < setCount; i++)
+        targetFor(i).replaceAll(RegExp(r'\s*reps?'), ''),
+    ];
     return '${t.join(', ')} reps';
   }
 
@@ -64,7 +71,8 @@ int? parseRest(String s) {
   final m = RegExp(r'(\d+)').firstMatch(t);
   if (m == null) return null;
   final n = int.parse(m.group(1)!);
-  if (t.contains('min') || (t.contains('repeat') && !RegExp(r'\d+\s*s').hasMatch(t))) {
+  if (t.contains('min') ||
+      (t.contains('repeat') && !RegExp(r'\d+\s*s').hasMatch(t))) {
     return n * 60;
   }
   return n;
@@ -76,7 +84,9 @@ class ProgGroup {
   ProgGroup.fromJson(Map<String, dynamic> j)
     : name = j['name'],
       note = j['note'],
-      exercises = (j['exercises'] as List).map((e) => ProgExercise.fromJson(e as Map<String, dynamic>)).toList();
+      exercises = (j['exercises'] as List)
+          .map((e) => ProgExercise.fromJson(e as Map<String, dynamic>))
+          .toList();
 }
 
 class ProgDay {
@@ -87,7 +97,9 @@ class ProgDay {
     : week = j['week'],
       day = j['day'],
       name = j['name'],
-      groups = (j['groups'] as List).map((g) => ProgGroup.fromJson(g as Map<String, dynamic>)).toList();
+      groups = (j['groups'] as List)
+          .map((g) => ProgGroup.fromJson(g as Map<String, dynamic>))
+          .toList();
   String get key => '$week-$day';
 }
 
@@ -141,12 +153,24 @@ const programs = [
       'Squat': ['Barbell Squat', 'Barbell Pause Squat'],
       'Bench': ['Barbell Bench Press', 'Barbell Bench Press Pause on Chest'],
       'Deadlift': ['Barbell Deadlift'],
-      'Overhead Press': ['Barbell Overhead Press', 'Standing Barbell Overhead Press'],
+      'Overhead Press': [
+        'Barbell Overhead Press',
+        'Standing Barbell Overhead Press',
+      ],
     },
     guide: [
-      ('RPE', 'How hard the set should feel out of 10. RPE 7 is a 7/10 effort with a few reps left.'),
-      ('Tempo', 'How fast to move, usually the lowering part, e.g. "4s to bottom position".'),
-      ('Warm-up sets', 'Lighter sets before your work sets. You do not need to log them.'),
+      (
+        'RPE',
+        'How hard the set should feel out of 10. RPE 7 is a 7/10 effort with a few reps left.',
+      ),
+      (
+        'Tempo',
+        'How fast to move, usually the lowering part, e.g. "4s to bottom position".',
+      ),
+      (
+        'Warm-up sets',
+        'Lighter sets before your work sets. You do not need to log them.',
+      ),
     ],
   ),
   ProgramMeta(
@@ -181,7 +205,10 @@ const programs = [
         'About 90 seconds between sets. No rest between exercises in a superset until you finish the whole superset.',
       ),
       ('Substitutions', 'Feel free to swap in an equivalent exercise.'),
-      ('Weigh-ins', 'Record your weight daily, ideally in the morning when you wake up.'),
+      (
+        'Weigh-ins',
+        'Record your weight daily, ideally in the morning when you wake up.',
+      ),
     ],
   ),
 ];
@@ -192,18 +219,34 @@ class SetLog {
   double? kg;
   String reps;
   bool done;
-  SetLog({this.kg, this.reps = '', this.done = false});
-  List toJson() => [kg, reps, done];
-  factory SetLog.fromJson(List j) => SetLog(kg: (j[0] as num?)?.toDouble(), reps: j[1] as String, done: j[2] as bool);
+  String type; // '' work set, 'w' warm-up, 'd' drop set, 'f' failure set
+  SetLog({this.kg, this.reps = '', this.done = false, this.type = ''});
+  List toJson() => [kg, reps, done, if (type.isNotEmpty) type];
+  factory SetLog.fromJson(List j) => SetLog(
+    kg: (j[0] as num?)?.toDouble(),
+    reps: j[1] as String,
+    done: j[2] as bool,
+    type: j.length > 3 ? j[3] as String : '',
+  );
 }
+
+/// Set types you can mark from the set number: label shown, badge letter, colour key.
+const setTypes = <(String, String, String)>[
+  ('', 'Work set', ''),
+  ('w', 'Warm-up set', 'W'),
+  ('d', 'Drop set', 'D'),
+  ('f', 'Failure set', 'F'),
+];
 
 class DayLog {
   String? completed; // yyyy-MM-dd
   final Map<String, List<SetLog>> sets; // "group.exercise" -> sets
   String note;
   int? feel; // 1 (weak) .. 6 (strong)
-  final Map<String, String> swaps; // "group.exercise" -> exercise done instead (this workout only)
-  final Map<String, String> pairs; // "group.exercise" -> superset partner added (this workout only)
+  final Map<String, String>
+  swaps; // "group.exercise" -> exercise done instead (this workout only)
+  final Map<String, String>
+  pairs; // "group.exercise" -> superset partner added (this workout only)
   int? started; // ms since epoch: first set ticked
   int? lastTick; // ms since epoch: most recent set ticked
   int? duration; // seconds, set when the workout is finished
@@ -234,18 +277,26 @@ class DayLog {
   factory DayLog.fromJson(Map<String, dynamic> j) => DayLog(
     completed: j['c'] as String?,
     sets: (j['s'] as Map<String, dynamic>).map(
-      (k, v) => MapEntry(k, (v as List).map((s) => SetLog.fromJson(s as List)).toList()),
+      (k, v) => MapEntry(
+        k,
+        (v as List).map((s) => SetLog.fromJson(s as List)).toList(),
+      ),
     ),
     note: j['n'] as String? ?? '',
     feel: j['f'] as int?,
-    swaps: (j['w'] as Map<String, dynamic>?)?.map((k, v) => MapEntry(k, v as String)),
-    pairs: (j['p'] as Map<String, dynamic>?)?.map((k, v) => MapEntry(k, v as String)),
+    swaps: (j['w'] as Map<String, dynamic>?)?.map(
+      (k, v) => MapEntry(k, v as String),
+    ),
+    pairs: (j['p'] as Map<String, dynamic>?)?.map(
+      (k, v) => MapEntry(k, v as String),
+    ),
     started: j['st'] as int?,
     lastTick: j['lt'] as int?,
     duration: j['du'] as int?,
   );
 
-  int get doneSets => sets.values.fold(0, (n, l) => n + l.where((s) => s.done).length);
+  int get doneSets =>
+      sets.values.fold(0, (n, l) => n + l.where((s) => s.done).length);
 }
 
 /// "Rest of program" swap: [from] is replaced by [to] for days with index >= [start]
@@ -256,9 +307,18 @@ class SwapRule {
   int? end;
   SwapRule(this.from, this.to, this.start, [this.end]);
   bool covers(int i) => i >= start && (end == null || i < end!);
-  Map<String, dynamic> toJson() => {'from': from, 'to': to, 'start': start, if (end != null) 'end': end};
-  factory SwapRule.fromJson(Map<String, dynamic> j) =>
-      SwapRule(j['from'] as String, j['to'] as String, j['start'] as int, j['end'] as int?);
+  Map<String, dynamic> toJson() => {
+    'from': from,
+    'to': to,
+    'start': start,
+    if (end != null) 'end': end,
+  };
+  factory SwapRule.fromJson(Map<String, dynamic> j) => SwapRule(
+    j['from'] as String,
+    j['to'] as String,
+    j['start'] as int,
+    j['end'] as int?,
+  );
 }
 
 /// Where an exercise's current name comes from.
@@ -290,7 +350,11 @@ class ProgramStore extends ChangeNotifier {
   Future<void> load() async {
     final raw = jsonDecode(await rootBundle.loadString(meta.asset));
     weeks = (raw['weeks'] as List)
-        .map((w) => (w as List).map((d) => ProgDay.fromJson(d as Map<String, dynamic>)).toList())
+        .map(
+          (w) => (w as List)
+              .map((d) => ProgDay.fromJson(d as Map<String, dynamic>))
+              .toList(),
+        )
         .toList();
     _p = await SharedPreferences.getInstance();
     _readLogs();
@@ -310,24 +374,37 @@ class ProgramStore extends ChangeNotifier {
     swapRules = [];
     final r = _p.getString(_rulesKey);
     if (r != null) {
-      swapRules = (jsonDecode(r) as List).map((e) => SwapRule.fromJson(e as Map<String, dynamic>)).toList();
+      swapRules = (jsonDecode(r) as List)
+          .map((e) => SwapRule.fromJson(e as Map<String, dynamic>))
+          .toList();
     }
     pairRules = [];
     final pr = _p.getString(_pairsKey);
     if (pr != null) {
-      pairRules = (jsonDecode(pr) as List).map((e) => SwapRule.fromJson(e as Map<String, dynamic>)).toList();
+      pairRules = (jsonDecode(pr) as List)
+          .map((e) => SwapRule.fromJson(e as Map<String, dynamic>))
+          .toList();
     }
   }
 
   // ---------- Exercise swaps ----------
   Map<String, int>? _indexCache;
-  int dayIndex(ProgDay d) => (_indexCache ??= {for (final (i, x) in allDays.indexed) x.key: i})[d.key] ?? 0;
+  int dayIndex(ProgDay d) =>
+      (_indexCache ??= {
+        for (final (i, x) in allDays.indexed) x.key: i,
+      })[d.key] ??
+      0;
 
   /// The exercise actually being done at this slot, plus where a swap came from (if any).
-  ({String name, SwapScope? scope, String original}) exerciseAt(ProgDay d, int g, int e) {
+  ({String name, SwapScope? scope, String original}) exerciseAt(
+    ProgDay d,
+    int g,
+    int e,
+  ) {
     final original = d.groups[g].exercises[e].name;
     final perDay = logs[d.key]?.swaps['$g.$e'];
-    if (perDay != null) return (name: perDay, scope: SwapScope.workout, original: original);
+    if (perDay != null)
+      return (name: perDay, scope: SwapScope.workout, original: original);
     final i = dayIndex(d);
     for (final r in swapRules.reversed) {
       if (r.covers(i) && r.from.toLowerCase() == original.toLowerCase()) {
@@ -339,20 +416,31 @@ class ProgramStore extends ChangeNotifier {
 
   String nameAt(ProgDay d, int g, int e) => exerciseAt(d, g, e).name;
 
-  void _saveRules() => _p.setString(_rulesKey, jsonEncode(swapRules.map((r) => r.toJson()).toList()));
+  void _saveRules() => _p.setString(
+    _rulesKey,
+    jsonEncode(swapRules.map((r) => r.toJson()).toList()),
+  );
 
   /// Swap the exercise at this slot, for this workout only or from here to the end of the program.
-  void swapExercise(ProgDay d, int g, int e, String to, {required bool restOfProgram}) {
+  void swapExercise(
+    ProgDay d,
+    int g,
+    int e,
+    String to, {
+    required bool restOfProgram,
+  }) {
     final original = d.groups[g].exercises[e].name;
     if (restOfProgram) {
       logs[d.key]?.swaps.remove('$g.$e');
       final i = dayIndex(d);
       // A new rule from here supersedes older rules for the same exercise from this point on.
       for (final r in swapRules) {
-        if (r.from.toLowerCase() == original.toLowerCase() && r.covers(i)) r.end = i;
+        if (r.from.toLowerCase() == original.toLowerCase() && r.covers(i))
+          r.end = i;
       }
       swapRules.removeWhere((r) => r.end != null && r.end! <= r.start);
-      if (to.toLowerCase() != original.toLowerCase()) swapRules.add(SwapRule(original, to, i));
+      if (to.toLowerCase() != original.toLowerCase())
+        swapRules.add(SwapRule(original, to, i));
       _saveRules();
     } else {
       if (to.toLowerCase() == original.toLowerCase()) {
@@ -373,7 +461,8 @@ class ProgramStore extends ChangeNotifier {
     } else if (info.scope == SwapScope.program) {
       final i = dayIndex(d);
       for (final r in swapRules) {
-        if (r.from.toLowerCase() == info.original.toLowerCase() && r.covers(i)) r.end = i;
+        if (r.from.toLowerCase() == info.original.toLowerCase() && r.covers(i))
+          r.end = i;
       }
       swapRules.removeWhere((r) => r.end != null && r.end! <= r.start);
       _saveRules();
@@ -393,7 +482,8 @@ class ProgramStore extends ChangeNotifier {
   /// The program's own supersets and circuits: done round by round with one tick and one rest.
   static bool isSupersetGroup(ProgGroup g) {
     final n = g.name.toLowerCase();
-    return g.exercises.length > 1 && (n.startsWith('superset') || n.startsWith('circuit'));
+    return g.exercises.length > 1 &&
+        (n.startsWith('superset') || n.startsWith('circuit'));
   }
 
   /// Superset partner added to this slot, if any.
@@ -404,22 +494,33 @@ class ProgramStore extends ChangeNotifier {
     final original = d.groups[g].exercises[e].name.toLowerCase();
     final i = dayIndex(d);
     for (final r in pairRules.reversed) {
-      if (r.covers(i) && r.from.toLowerCase() == original) return (name: r.to, scope: SwapScope.program);
+      if (r.covers(i) && r.from.toLowerCase() == original)
+        return (name: r.to, scope: SwapScope.program);
     }
     return null;
   }
 
-  void _savePairs() => _p.setString(_pairsKey, jsonEncode(pairRules.map((r) => r.toJson()).toList()));
+  void _savePairs() => _p.setString(
+    _pairsKey,
+    jsonEncode(pairRules.map((r) => r.toJson()).toList()),
+  );
 
   void _endPairRules(String original, int i) {
     for (final r in pairRules) {
-      if (r.from.toLowerCase() == original.toLowerCase() && r.covers(i)) r.end = i;
+      if (r.from.toLowerCase() == original.toLowerCase() && r.covers(i))
+        r.end = i;
     }
     pairRules.removeWhere((r) => r.end != null && r.end! <= r.start);
   }
 
   /// Add [partner] as a superset with the exercise at this slot.
-  void addPartner(ProgDay d, int g, int e, String partner, {required bool restOfProgram}) {
+  void addPartner(
+    ProgDay d,
+    int g,
+    int e,
+    String partner, {
+    required bool restOfProgram,
+  }) {
     final original = d.groups[g].exercises[e].name;
     if (restOfProgram) {
       logs[d.key]?.pairs.remove('$g.$e');
@@ -479,7 +580,8 @@ class ProgramStore extends ChangeNotifier {
   int get totalDays => allDays.length;
   int get blockCount => (weeks.length / meta.weeksPerBlock).ceil();
   int blockOf(int week) => (week - 1) ~/ meta.weeksPerBlock + 1;
-  int get completedCount => logs.values.where((l) => l.completed != null).length;
+  int get completedCount =>
+      logs.values.where((l) => l.completed != null).length;
   bool isDone(ProgDay d) => logs[d.key]?.completed != null;
 
   /// A workout you've started (ticked a set) but not finished; the latest one if several.
@@ -526,7 +628,8 @@ class ProgramStore extends ChangeNotifier {
           l.lastTick = null;
         } else {
           l.started ??= now;
-          if (done > (_doneCounts[key] ?? 0) || l.lastTick == null) l.lastTick = now;
+          if (done > (_doneCounts[key] ?? 0) || l.lastTick == null)
+            l.lastTick = now;
         }
       }
       _doneCounts[key] = done;
@@ -538,9 +641,14 @@ class ProgramStore extends ChangeNotifier {
           v.feel == null &&
           v.swaps.isEmpty &&
           v.pairs.isEmpty &&
-          v.sets.values.every((l) => l.every((s) => !s.done && s.kg == null && s.reps.isEmpty)),
+          v.sets.values.every(
+            (l) => l.every((s) => !s.done && s.kg == null && s.reps.isEmpty),
+          ),
     );
-    _p.setString(meta.logsKey, jsonEncode(logs.map((k, v) => MapEntry(k, v.toJson()))));
+    _p.setString(
+      meta.logsKey,
+      jsonEncode(logs.map((k, v) => MapEntry(k, v.toJson()))),
+    );
     notifyListeners();
   }
 
@@ -582,7 +690,9 @@ class ProgramStore extends ChangeNotifier {
       if (log == null) continue;
       for (final (key, n) in _slots(d)) {
         if (n.toLowerCase() != name.toLowerCase()) continue;
-        final s = log.sets[key]?.where((x) => x.kg != null || x.reps.isNotEmpty).toList();
+        final s = log.sets[key]
+            ?.where((x) => x.kg != null || x.reps.isNotEmpty)
+            .toList();
         if (s != null && s.isNotEmpty) return (day: d, sets: s);
       }
     }
