@@ -2,6 +2,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'food_page.dart';
+import 'keyboard_done.dart';
 import 'notifications.dart';
 import 'photos_page.dart';
 import 'program.dart';
@@ -51,7 +52,7 @@ class GymApp extends StatelessWidget {
             builder: (context, box) => Center(
               child: ConstrainedBox(
                 constraints: BoxConstraints(maxWidth: box.maxWidth >= kWideLayout ? double.infinity : 640),
-                child: child,
+                child: KeyboardDone(child: child!),
               ),
             ),
           ),
