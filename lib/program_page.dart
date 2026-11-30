@@ -2304,34 +2304,43 @@ class _ExerciseCard extends StatelessWidget {
         )
       else if (!embedded) ...[
         for (var i = 0; i < sets.length; i++)
-          _SetRow(
-            key: ValueKey('$exKey.$i.${prog.fillGen[exKey] ?? 0}'),
-            index: i,
-            number: _setNumber(sets, i),
-            log: sets[i],
-            target: i < ex.setCount
-                ? ex.targetFor(i)
-                : ex.targetFor(ex.setCount - 1),
-            kgHint: slot.kgHint(i),
-            onChanged: prog.save,
-            onEdited: (kg) => _carry(prog, slot, i, kg: kg),
-            restSeconds: rest,
-            restText: restText,
-            onDone: () {
-              if (rest != null) timer.start(rest);
-            },
-            onType: (t) {
-              sets[i].type = t;
+          _swipeToRemove(
+            key: ValueKey('swipe.$exKey.$i.${prog.fillGen[exKey] ?? 0}'),
+            enabled: i >= ex.setCount,
+            onRemove: () {
+              sets.removeAt(i);
+              prog.fillGen[exKey] = (prog.fillGen[exKey] ?? 0) + 1;
               prog.save();
             },
-            // Only sets you added can be removed; the program's own sets stay.
-            onRemove: i < ex.setCount
-                ? null
-                : () {
-                    sets.removeAt(i);
-                    prog.fillGen[exKey] = (prog.fillGen[exKey] ?? 0) + 1;
-                    prog.save();
-                  },
+            child: _SetRow(
+              key: ValueKey('$exKey.$i.${prog.fillGen[exKey] ?? 0}'),
+              index: i,
+              number: _setNumber(sets, i),
+              log: sets[i],
+              target: i < ex.setCount
+                  ? ex.targetFor(i)
+                  : ex.targetFor(ex.setCount - 1),
+              kgHint: slot.kgHint(i),
+              onChanged: prog.save,
+              onEdited: (kg) => _carry(prog, slot, i, kg: kg),
+              restSeconds: rest,
+              restText: restText,
+              onDone: () {
+                if (rest != null) timer.start(rest);
+              },
+              onType: (t) {
+                sets[i].type = t;
+                prog.save();
+              },
+              // Only sets you added can be removed; the program's own sets stay.
+              onRemove: i < ex.setCount
+                  ? null
+                  : () {
+                      sets.removeAt(i);
+                      prog.fillGen[exKey] = (prog.fillGen[exKey] ?? 0) + 1;
+                      prog.save();
+                    },
+            ),
           ),
         _AddSetButton(
           label: 'Add set',
@@ -2341,6 +2350,16 @@ class _ExerciseCard extends StatelessWidget {
             HapticFeedback.selectionClick();
             prog.save();
           },
+          // Take away the last set you added (the program's own sets stay).
+          removeLabel: 'Remove set',
+          onRemove: sets.length <= ex.setCount
+              ? null
+              : () {
+                  sets.removeLast();
+                  prog.fillGen[exKey] = (prog.fillGen[exKey] ?? 0) + 1;
+                  HapticFeedback.selectionClick();
+                  prog.save();
+                },
         ),
       ],
     ];
@@ -2382,25 +2401,84 @@ Color _setTypeColor(String t) => switch (t) {
   _ => C.dust,
 };
 
+/// Sets you added can be swiped away to the left.
+Widget _swipeToRemove({
+  required Key key,
+  required bool enabled,
+  required VoidCallback onRemove,
+  required Widget child,
+}) {
+  if (!enabled) return KeyedSubtree(key: key, child: child);
+  return Dismissible(
+    key: key,
+    direction: DismissDirection.endToStart,
+    onDismissed: (_) => onRemove(),
+    background: Container(
+      alignment: Alignment.centerRight,
+      padding: const EdgeInsets.only(right: 16),
+      decoration: BoxDecoration(
+        color: C.red.withValues(alpha: 0.85),
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: const Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(Icons.delete_outline, color: Colors.white),
+          SizedBox(width: 6),
+          Text(
+            'Remove',
+            style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600),
+          ),
+        ],
+      ),
+    ),
+    child: child,
+  );
+}
+
 /// "+ Add set" / "+ Add round" at the bottom left of a card.
 class _AddSetButton extends StatelessWidget {
   final String label;
   final VoidCallback onTap;
-  const _AddSetButton({required this.label, required this.onTap});
+  final String?
+  removeLabel; // shown when there's an added set/round to take away
+  final VoidCallback? onRemove;
+  const _AddSetButton({
+    required this.label,
+    required this.onTap,
+    this.removeLabel,
+    this.onRemove,
+  });
   @override
-  Widget build(BuildContext context) => Align(
-    alignment: Alignment.centerLeft,
-    child: TextButton.icon(
-      onPressed: onTap,
-      style: TextButton.styleFrom(
-        foregroundColor: C.dust,
-        visualDensity: VisualDensity.compact,
-        padding: const EdgeInsets.symmetric(horizontal: 4),
-      ),
-      icon: const Icon(Icons.add, size: 18),
-      label: Text(label),
-    ),
-  );
+  Widget build(BuildContext context) {
+    final style = TextButton.styleFrom(
+      foregroundColor: C.dust,
+      visualDensity: VisualDensity.compact,
+      padding: const EdgeInsets.symmetric(horizontal: 6),
+      minimumSize: const Size(0, 30),
+      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+      textStyle: Theme.of(context).textTheme.labelLarge?.copyWith(fontSize: 13),
+    );
+    return Wrap(
+      spacing: 2,
+      children: [
+        TextButton.icon(
+          onPressed: onTap,
+          style: style,
+          icon: const Icon(Icons.add, size: 16),
+          label: Text(label),
+        ),
+        if (onRemove != null) ...[
+          TextButton.icon(
+            onPressed: onRemove,
+            style: style,
+            icon: const Icon(Icons.remove, size: 16),
+            label: Text(removeLabel ?? 'Remove'),
+          ),
+        ],
+      ],
+    );
+  }
 }
 
 /// A superset or circuit in one card: each exercise's details, then rounds where
@@ -2606,6 +2684,18 @@ class _SupersetCardState extends State<_SupersetCard> {
           ],
           _AddSetButton(
             label: 'Add round',
+            removeLabel: 'Remove round',
+            // Only rounds you added can be taken away.
+            onRemove: rounds <= slots.map((s) => s.ex.setCount).reduce(math.max)
+                ? null
+                : () {
+                    for (final s in slots) {
+                      if (s.sets.length == rounds) s.sets.removeLast();
+                      prog.fillGen[s.key] = (prog.fillGen[s.key] ?? 0) + 1;
+                    }
+                    HapticFeedback.selectionClick();
+                    prog.save();
+                  },
             onTap: () {
               for (final s in slots) {
                 final last = s.sets.isEmpty ? null : s.sets.last;

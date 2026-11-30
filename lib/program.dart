@@ -637,6 +637,7 @@ class ProgramStore extends ChangeNotifier {
     logs.removeWhere(
       (k, v) =>
           v.completed == null &&
+          !_hasAddedSets(k, v) &&
           v.note.isEmpty &&
           v.feel == null &&
           v.swaps.isEmpty &&
@@ -650,6 +651,23 @@ class ProgramStore extends ChangeNotifier {
       jsonEncode(logs.map((k, v) => MapEntry(k, v.toJson()))),
     );
     notifyListeners();
+  }
+
+  /// Sets added beyond the program count are kept even while still blank.
+  bool _hasAddedSets(String key, DayLog v) {
+    for (final d in allDays) {
+      if (d.key != key) continue;
+      for (final MapEntry(key: k, value: l) in v.sets.entries) {
+        final p = k.split('.');
+        final g = int.tryParse(p[0]), e = int.tryParse(p[1]);
+        if (g == null || e == null || p.length != 2) continue;
+        if (g < d.groups.length &&
+            e < d.groups[g].exercises.length &&
+            l.length > d.groups[g].exercises[e].setCount)
+          return true;
+      }
+    }
+    return false;
   }
 
   void setNote(ProgDay d, String note) {
