@@ -1330,271 +1330,336 @@ Future<AmountResult?> showAmountSheet(
   String? action,
   String unitHint = 'g',
 }) {
-  final isServings = recipe != null || servings;
-  final unit = food?.unit ?? unitHint;
-  // Portions you can count: the food's own (FSANZ measures), its label serving, or cup sizes for drinks.
-  final portions = <(String, double)>[
-    if (food != null) ...[
-      for (final p in food.portions.where((p) => p.$2 == food.usualAmount))
-        (portionName(p.$1), p.$2),
-      for (final p in food.portions.where((p) => p.$2 != food.usualAmount))
-        (portionName(p.$1), p.$2),
-      if (food.servingG != null) ('serving', food.servingG!),
-      if (food.portions.isEmpty && food.ml) ...[
-        ('small cup', 250.0),
-        ('regular cup', 350.0),
-        ('large cup', 450.0),
-      ],
-    ],
-  ];
   return showModalBottomSheet<AmountResult>(
     context: context,
     isScrollControlled: true,
     showDragHandle: true,
-    builder: (ctx) {
-      // Start on the usual portion (e.g. 1 medium banana) unless editing something else.
-      (String, double)? portion;
-      var count = 1.0;
-      if (!isServings) {
-        if (initialPortion != null &&
-            initialPortionAmount != null &&
-            initialPortionAmount > 0) {
-          portion = (initialPortion, initialPortionAmount);
-          count =
-              ((initial ?? initialPortionAmount) / initialPortionAmount * 2)
-                  .round() /
-              2;
-        } else if (initial == null && portions.isNotEmpty) {
-          final usual = food?.usualAmount;
-          portion = portions.firstWhere(
-            (p) => p.$2 == usual,
-            orElse: () => portions.first,
-          );
-          if (food?.ml == true && usual == null)
-            portion = portions[1 < portions.length ? 1 : 0]; // regular cup
-        }
-      }
-      final start =
-          initial ??
-          (isServings
-              ? 1
-              : (portion != null
-                    ? portion.$2 * count
-                    : (food?.ml == true ? 250 : 100)));
-      final c = TextEditingController(text: _g(start));
-      var m = meal;
-      return StatefulBuilder(
-        builder: (ctx, set) {
-          final tt = Theme.of(ctx).textTheme;
-          final amount = _num(c.text) ?? 0;
-          final macros = recipe != null
-              ? recipe.perServing * amount
-              : food != null
-              ? food.forGrams(amount)
-              : (fallbackPerUnit ?? Macros.zero) * amount;
-          final names = recipe != null
-              ? (title: recipe.name, detail: '')
-              : food != null && food.brand.isNotEmpty
-              ? (title: food.name, detail: food.brand)
-              : splitFoodName(food?.label ?? fallbackName ?? '');
-          void setPortion((String, double)? p, double n) {
-            portion = p;
-            count = n;
-            if (p != null) c.text = _g(p.$2 * n);
-          }
+    builder: (_) => _AmountSheet(
+      food: food,
+      recipe: recipe,
+      fallbackName: fallbackName,
+      fallbackPerUnit: fallbackPerUnit,
+      servings: servings,
+      meal: meal,
+      showMeal: showMeal,
+      initial: initial,
+      initialPortion: initialPortion,
+      initialPortionAmount: initialPortionAmount,
+      editing: editing,
+      action: action,
+      unitHint: unitHint,
+    ),
+  );
+}
 
-          String cs(double n) => n == n.roundToDouble()
-              ? n.toStringAsFixed(0)
-              : n.toStringAsFixed(1);
-          final p = portion;
-          return Padding(
-            padding: EdgeInsets.fromLTRB(
-              20,
-              0,
-              20,
-              20 + MediaQuery.of(ctx).viewInsets.bottom,
+/// The amount sheet. A real State, so the chosen portion and typed grams survive rebuilds
+/// (e.g. when the keyboard opens and the screen resizes).
+class _AmountSheet extends StatefulWidget {
+  final Food? food;
+  final Recipe? recipe;
+  final String? fallbackName;
+  final Macros? fallbackPerUnit;
+  final bool servings;
+  final int meal;
+  final bool showMeal;
+  final double? initial;
+  final String? initialPortion;
+  final double? initialPortionAmount;
+  final bool editing;
+  final String? action;
+  final String unitHint;
+  const _AmountSheet({
+    this.food,
+    this.recipe,
+    this.fallbackName,
+    this.fallbackPerUnit,
+    required this.servings,
+    required this.meal,
+    required this.showMeal,
+    this.initial,
+    this.initialPortion,
+    this.initialPortionAmount,
+    required this.editing,
+    this.action,
+    required this.unitHint,
+  });
+  @override
+  State<_AmountSheet> createState() => _AmountSheetState();
+}
+
+class _AmountSheetState extends State<_AmountSheet> {
+  late final Food? food = widget.food;
+  late final Recipe? recipe = widget.recipe;
+  late final bool isServings = recipe != null || widget.servings;
+  late final String unit = food?.unit ?? widget.unitHint;
+  late final List<(String, double)> portions;
+  (String, double)? portion;
+  double count = 1;
+  late final TextEditingController c;
+  late int m = widget.meal;
+
+  @override
+  void initState() {
+    super.initState();
+    final food = this.food;
+    // Portions you can count: the food's own (FSANZ measures), its label serving, or cup sizes for drinks.
+    portions = [
+      if (food != null) ...[
+        for (final p in food.portions.where((p) => p.$2 == food.usualAmount))
+          (portionName(p.$1), p.$2),
+        for (final p in food.portions.where((p) => p.$2 != food.usualAmount))
+          (portionName(p.$1), p.$2),
+        if (food.servingG != null) ('serving', food.servingG!),
+        if (food.portions.isEmpty && food.ml) ...[
+          ('small cup', 250.0),
+          ('regular cup', 350.0),
+          ('large cup', 450.0),
+        ],
+      ],
+    ];
+    final initial = widget.initial;
+    // Start on the usual portion (e.g. 1 medium banana) unless editing something else.
+    if (!isServings) {
+      final ip = widget.initialPortion, ipa = widget.initialPortionAmount;
+      if (ip != null && ipa != null && ipa > 0) {
+        portion = (ip, ipa);
+        count = ((initial ?? ipa) / ipa * 2).round() / 2;
+      } else if (initial == null && portions.isNotEmpty) {
+        final usual = food?.usualAmount;
+        portion = portions.firstWhere(
+          (p) => p.$2 == usual,
+          orElse: () => portions.first,
+        );
+        if (food?.ml == true && usual == null)
+          portion = portions[1 < portions.length ? 1 : 0]; // regular cup
+      }
+    }
+    final p = portion;
+    final start =
+        initial ??
+        (isServings
+            ? 1
+            : (p != null ? p.$2 * count : (food?.ml == true ? 250 : 100)));
+    c = TextEditingController(text: _g(start));
+  }
+
+  @override
+  void dispose() {
+    c.dispose();
+    super.dispose();
+  }
+
+  void set(VoidCallback f) => setState(f);
+
+  @override
+  Widget build(BuildContext ctx) {
+    final food = this.food;
+    final recipe = this.recipe;
+
+    final tt = Theme.of(ctx).textTheme;
+    final amount = _num(c.text) ?? 0;
+    final macros = recipe != null
+        ? recipe.perServing * amount
+        : food != null
+        ? food.forGrams(amount)
+        : (widget.fallbackPerUnit ?? Macros.zero) * amount;
+    final names = recipe != null
+        ? (title: recipe.name, detail: '')
+        : food != null && food.brand.isNotEmpty
+        ? (title: food.name, detail: food.brand)
+        : splitFoodName(food?.label ?? widget.fallbackName ?? '');
+    void setPortion((String, double)? p, double n) {
+      portion = p;
+      count = n;
+      if (p != null) c.text = _g(p.$2 * n);
+    }
+
+    String cs(double n) =>
+        n == n.roundToDouble() ? n.toStringAsFixed(0) : n.toStringAsFixed(1);
+    final p = portion;
+    return Padding(
+      padding: EdgeInsets.fromLTRB(
+        20,
+        0,
+        20,
+        20 + MediaQuery.of(ctx).viewInsets.bottom,
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            names.title,
+            style: tt.titleLarge,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+          ),
+          if (names.detail.isNotEmpty)
+            Text(
+              names.detail,
+              style: tt.bodyMedium?.copyWith(color: C.dust),
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
             ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  names.title,
-                  style: tt.titleLarge,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
+          const SizedBox(height: 14),
+          Row(
+            children: [
+              if (isServings || p != null)
+                IconButton.filledTonal(
+                  tooltip: 'Less',
+                  onPressed: () => set(() {
+                    if (p != null) {
+                      setPortion(p, count > 1 ? count - 1 : 0.5);
+                    } else {
+                      c.text = _g(math.max(0.5, amount - 0.5));
+                    }
+                  }),
+                  icon: const Icon(Icons.remove),
                 ),
-                if (names.detail.isNotEmpty)
-                  Text(
-                    names.detail,
-                    style: tt.bodyMedium?.copyWith(color: C.dust),
-                    maxLines: 2,
+              if (isServings || p != null) const SizedBox(width: 8),
+              if (p != null)
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 4),
+                  child: Text(cs(count), style: numeral(30)),
+                )
+              else
+                SizedBox(
+                  width: 120,
+                  child: TextField(
+                    controller: c,
+                    autofocus: !isServings, // also when you tap "Enter g"
+                    keyboardType: const TextInputType.numberWithOptions(
+                      decimal: true,
+                    ),
+                    inputFormatters: [
+                      FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]')),
+                    ],
+                    style: numeral(26),
+                    decoration: InputDecoration(
+                      suffixText: isServings ? 'serv.' : unit,
+                    ),
+                    onChanged: (_) => set(() {}),
+                  ),
+                ),
+              if (isServings || p != null) const SizedBox(width: 8),
+              if (isServings || p != null)
+                IconButton.filledTonal(
+                  tooltip: 'More',
+                  onPressed: () => set(() {
+                    if (p != null) {
+                      setPortion(p, count < 1 ? 1 : count + 1);
+                    } else {
+                      c.text = _g(amount + 0.5);
+                    }
+                  }),
+                  icon: const Icon(Icons.add),
+                ),
+              if (p != null) ...[
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    '× ${p.$1}\n${_g(amount)} $unit',
+                    style: tt.bodyMedium,
+                    maxLines: 3,
                     overflow: TextOverflow.ellipsis,
                   ),
-                const SizedBox(height: 14),
-                Row(
-                  children: [
-                    if (isServings || p != null)
-                      IconButton.filledTonal(
-                        tooltip: 'Less',
-                        onPressed: () => set(() {
-                          if (p != null) {
-                            setPortion(p, count > 1 ? count - 1 : 0.5);
-                          } else {
-                            c.text = _g(math.max(0.5, amount - 0.5));
-                          }
-                        }),
-                        icon: const Icon(Icons.remove),
-                      ),
-                    if (isServings || p != null) const SizedBox(width: 8),
-                    if (p != null)
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 4),
-                        child: Text(cs(count), style: numeral(30)),
-                      )
-                    else
-                      SizedBox(
-                        width: 120,
-                        child: TextField(
-                          controller: c,
-                          autofocus: !isServings && portions.isEmpty,
-                          keyboardType: const TextInputType.numberWithOptions(
-                            decimal: true,
-                          ),
-                          inputFormatters: [
-                            FilteringTextInputFormatter.allow(
-                              RegExp(r'[0-9.,]'),
-                            ),
-                          ],
-                          style: numeral(26),
-                          decoration: InputDecoration(
-                            suffixText: isServings ? 'serv.' : unit,
-                          ),
-                          onChanged: (_) => set(() {}),
+                ),
+              ] else
+                const Spacer(),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Text(_n(macros.kcal), style: numeral(30)),
+                  Text('kcal', style: tt.labelSmall),
+                ],
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Text(
+            'Protein ${_g(macros.protein)} g   Carbs ${_g(macros.carbs)} g   Fat ${_g(macros.fat)} g',
+            style: tt.bodyMedium?.copyWith(color: C.dust),
+          ),
+          if (!isServings) ...[
+            const SizedBox(height: 10),
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: [
+                  for (final q in portions)
+                    Padding(
+                      padding: const EdgeInsets.only(right: 6),
+                      child: ChoiceChip(
+                        selected: p != null && p.$1 == q.$1 && p.$2 == q.$2,
+                        showCheckmark: false,
+                        label: Text(
+                          '${q.$1.length > 28 ? '${q.$1.substring(0, 27)}…' : q.$1} (${_g(q.$2)} $unit)',
                         ),
+                        onSelected: (_) => set(() => setPortion(q, 1)),
                       ),
-                    if (isServings || p != null) const SizedBox(width: 8),
-                    if (isServings || p != null)
-                      IconButton.filledTonal(
-                        tooltip: 'More',
-                        onPressed: () => set(() {
-                          if (p != null) {
-                            setPortion(p, count < 1 ? 1 : count + 1);
-                          } else {
-                            c.text = _g(amount + 0.5);
-                          }
-                        }),
-                        icon: const Icon(Icons.add),
-                      ),
-                    if (p != null) ...[
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: Text(
-                          '× ${p.$1}\n${_g(amount)} $unit',
-                          style: tt.bodyMedium,
-                          maxLines: 3,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                    ] else
-                      const Spacer(),
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.end,
-                      children: [
-                        Text(_n(macros.kcal), style: numeral(30)),
-                        Text('kcal', style: tt.labelSmall),
-                      ],
                     ),
-                  ],
-                ),
-                const SizedBox(height: 10),
-                Text(
-                  'Protein ${_g(macros.protein)} g   Carbs ${_g(macros.carbs)} g   Fat ${_g(macros.fat)} g',
-                  style: tt.bodyMedium?.copyWith(color: C.dust),
-                ),
-                if (!isServings) ...[
-                  const SizedBox(height: 10),
-                  SingleChildScrollView(
-                    scrollDirection: Axis.horizontal,
-                    child: Row(
-                      children: [
-                        for (final q in portions)
-                          Padding(
-                            padding: const EdgeInsets.only(right: 6),
-                            child: ChoiceChip(
-                              selected:
-                                  p != null && p.$1 == q.$1 && p.$2 == q.$2,
-                              showCheckmark: false,
-                              label: Text(
-                                '${q.$1.length > 28 ? '${q.$1.substring(0, 27)}…' : q.$1} (${_g(q.$2)} $unit)',
-                              ),
-                              onSelected: (_) => set(() => setPortion(q, 1)),
-                            ),
-                          ),
-                        Padding(
-                          padding: const EdgeInsets.only(right: 6),
-                          child: ChoiceChip(
-                            selected: p == null,
-                            showCheckmark: false,
-                            avatar: const Icon(Icons.edit, size: 16),
-                            label: Text('Enter $unit'),
-                            onSelected: (_) => set(() => portion = null),
-                          ),
-                        ),
-                      ],
+                  Padding(
+                    padding: const EdgeInsets.only(right: 6),
+                    child: ChoiceChip(
+                      selected: p == null,
+                      showCheckmark: false,
+                      avatar: const Icon(Icons.edit, size: 16),
+                      label: Text('Enter $unit'),
+                      onSelected: (_) => set(() => portion = null),
                     ),
                   ),
                 ],
-                if (recipe != null) ...[
-                  const SizedBox(height: 6),
-                  Text(
-                    'Recipe makes ${_g(recipe.servings)} serving${recipe.servings == 1 ? '' : 's'}',
-                    style: tt.labelSmall,
-                  ),
-                ],
-                if (showMeal) ...[
-                  const SizedBox(height: 14),
-                  _MealPicker(meal: m, onChanged: (v) => set(() => m = v)),
-                ],
-                const SizedBox(height: 16),
-                Row(
-                  children: [
-                    if (editing)
-                      TextButton(
-                        onPressed: () => Navigator.pop(ctx, (
-                          amount: 0.0,
-                          meal: m,
-                          delete: true,
-                          portion: null,
-                          portionAmount: null,
-                        )),
-                        style: TextButton.styleFrom(foregroundColor: C.red),
-                        child: const Text('Delete'),
-                      ),
-                    const Spacer(),
-                    FilledButton(
-                      onPressed: amount <= 0
-                          ? null
-                          : () => Navigator.pop(ctx, (
-                              amount: amount,
-                              meal: m,
-                              delete: false,
-                              portion: p?.$1,
-                              portionAmount: p?.$2,
-                            )),
-                      child: Text(
-                        action ?? (editing ? 'Save' : 'Add to ${meals[m]}'),
-                      ),
-                    ),
-                  ],
-                ),
-              ],
+              ),
             ),
-          );
-        },
-      );
-    },
-  );
+          ],
+          if (recipe != null) ...[
+            const SizedBox(height: 6),
+            Text(
+              'Recipe makes ${_g(recipe.servings)} serving${recipe.servings == 1 ? '' : 's'}',
+              style: tt.labelSmall,
+            ),
+          ],
+          if (widget.showMeal) ...[
+            const SizedBox(height: 14),
+            _MealPicker(meal: m, onChanged: (v) => set(() => m = v)),
+          ],
+          const SizedBox(height: 16),
+          Row(
+            children: [
+              if (widget.editing)
+                TextButton(
+                  onPressed: () => Navigator.pop(ctx, (
+                    amount: 0.0,
+                    meal: m,
+                    delete: true,
+                    portion: null,
+                    portionAmount: null,
+                  )),
+                  style: TextButton.styleFrom(foregroundColor: C.red),
+                  child: const Text('Delete'),
+                ),
+              const Spacer(),
+              FilledButton(
+                onPressed: amount <= 0
+                    ? null
+                    : () => Navigator.pop(ctx, (
+                        amount: amount,
+                        meal: m,
+                        delete: false,
+                        portion: p?.$1,
+                        portionAmount: p?.$2,
+                      )),
+                child: Text(
+                  widget.action ??
+                      (widget.editing ? 'Save' : 'Add to ${meals[m]}'),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 /// Energy input that accepts kJ (Australian labels) or kcal.
