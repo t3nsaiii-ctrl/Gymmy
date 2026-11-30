@@ -2344,9 +2344,10 @@ class _ExerciseCard extends StatelessWidget {
           ),
         _AddSetButton(
           label: 'Add set',
-          onTap: () {
+          nextNumber: '${sets.where((s) => s.type.isEmpty).length + 1}',
+          onAddType: (type) {
             final last = sets.isEmpty ? null : sets.last;
-            sets.add(SetLog(kg: last?.kg, reps: last?.reps ?? ''));
+            sets.add(SetLog(kg: last?.kg, reps: last?.reps ?? '', type: type));
             HapticFeedback.selectionClick();
             prog.save();
           },
@@ -2436,46 +2437,107 @@ Widget _swipeToRemove({
   );
 }
 
+/// One row of the set-type menu: a coloured badge (number, W, D or F) and name.
+PopupMenuItem<String> _setTypeItem(
+  String key,
+  String name,
+  String letter,
+  String workNumber, {
+  bool bold = false,
+}) => PopupMenuItem(
+  value: key,
+  child: Row(
+    children: [
+      Container(
+        width: 24,
+        height: 24,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: key.isEmpty
+              ? C.steel
+              : _setTypeColor(key).withValues(alpha: 0.2),
+          borderRadius: BorderRadius.circular(6),
+        ),
+        child: Text(
+          key.isEmpty ? workNumber : letter,
+          style: numeral(15, color: key.isEmpty ? C.chalk : _setTypeColor(key)),
+        ),
+      ),
+      const SizedBox(width: 12),
+      Text(
+        name,
+        style: TextStyle(fontWeight: bold ? FontWeight.w700 : FontWeight.w400),
+      ),
+    ],
+  ),
+);
+
 /// "+ Add set" / "+ Add round" at the bottom left of a card.
 class _AddSetButton extends StatelessWidget {
   final String label;
-  final VoidCallback onTap;
+  final VoidCallback? onTap; // plain add (rounds)
+  final ValueChanged<String>?
+  onAddType; // add with a set type picked from a menu
+  final String? nextNumber; // number the next work set would get, for the menu
   final String?
   removeLabel; // shown when there's an added set/round to take away
   final VoidCallback? onRemove;
   const _AddSetButton({
     required this.label,
-    required this.onTap,
+    this.onTap,
+    this.onAddType,
+    this.nextNumber,
     this.removeLabel,
     this.onRemove,
   });
+
+  Widget _look(BuildContext context, IconData icon, String text) => Padding(
+    padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 5),
+    child: Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(icon, size: 14, color: C.dust),
+        const SizedBox(width: 4),
+        Text(
+          text,
+          style: Theme.of(context).textTheme.labelMedium
+              ?.copyWith(fontSize: 12, color: C.dust),
+        ),
+      ],
+    ),
+  );
+
   @override
   Widget build(BuildContext context) {
-    final style = TextButton.styleFrom(
-      foregroundColor: C.dust,
-      visualDensity: VisualDensity.compact,
-      padding: const EdgeInsets.symmetric(horizontal: 6),
-      minimumSize: const Size(0, 30),
-      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-      textStyle: Theme.of(context).textTheme.labelLarge?.copyWith(fontSize: 13),
-    );
+    final radius = BorderRadius.circular(6);
+    final add = onAddType != null
+        ? PopupMenuButton<String>(
+            tooltip: 'Add a set',
+            padding: EdgeInsets.zero,
+            position: PopupMenuPosition.under,
+            color: C.mat,
+            onSelected: onAddType,
+            itemBuilder: (context) => [
+              for (final (key, name, letter) in setTypes)
+                _setTypeItem(key, name, letter, nextNumber ?? ''),
+            ],
+            child: _look(context, Icons.add, label),
+          )
+        : InkWell(
+            onTap: onTap,
+            borderRadius: radius,
+            child: _look(context, Icons.add, label),
+          );
     return Wrap(
-      spacing: 2,
+      spacing: 6,
       children: [
-        TextButton.icon(
-          onPressed: onTap,
-          style: style,
-          icon: const Icon(Icons.add, size: 16),
-          label: Text(label),
-        ),
-        if (onRemove != null) ...[
-          TextButton.icon(
-            onPressed: onRemove,
-            style: style,
-            icon: const Icon(Icons.remove, size: 16),
-            label: Text(removeLabel ?? 'Remove'),
+        add,
+        if (onRemove != null)
+          InkWell(
+            onTap: onRemove,
+            borderRadius: radius,
+            child: _look(context, Icons.remove, removeLabel ?? 'Remove'),
           ),
-        ],
       ],
     );
   }
@@ -2832,39 +2894,12 @@ class _SetRowState extends State<_SetRow> {
         },
         itemBuilder: (context) => [
           for (final (key, name, letter) in setTypes)
-            PopupMenuItem(
-              value: key,
-              child: Row(
-                children: [
-                  Container(
-                    width: 24,
-                    height: 24,
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      color: key.isEmpty
-                          ? C.steel
-                          : _setTypeColor(key).withValues(alpha: 0.2),
-                      borderRadius: BorderRadius.circular(6),
-                    ),
-                    child: Text(
-                      key.isEmpty ? '${widget.index + 1}' : letter,
-                      style: numeral(
-                        15,
-                        color: key.isEmpty ? C.chalk : _setTypeColor(key),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Text(
-                    name,
-                    style: TextStyle(
-                      fontWeight: log.type == key
-                          ? FontWeight.w700
-                          : FontWeight.w400,
-                    ),
-                  ),
-                ],
-              ),
+            _setTypeItem(
+              key,
+              name,
+              letter,
+              '${widget.index + 1}',
+              bold: log.type == key,
             ),
           if (widget.onRemove != null) ...[
             const PopupMenuDivider(),
