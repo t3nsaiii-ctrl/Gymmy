@@ -29,7 +29,7 @@ class _CapturePageState extends State<CapturePage> {
   CameraController? _ctl;
   late final String _id = widget.store.newCheckInId();
   int _step = 0;
-  int _selfTimer = 10;
+  int _selfTimer = 0; // no timer unless picked
   int? _countdown;
   bool _ghost = true;
   bool _busy = false;
