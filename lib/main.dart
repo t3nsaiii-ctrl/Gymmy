@@ -54,7 +54,7 @@ class GymApp extends StatelessWidget {
               constraints: BoxConstraints(
                 maxWidth: box.maxWidth >= kWideLayout ? double.infinity : 640,
               ),
-              child: KeyboardDone(child: child!),
+              child: KeyboardDone(child: SideColumnMask(child: child!)),
             ),
           ),
         ),
@@ -129,17 +129,28 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
   @override
   Widget build(BuildContext context) {
     final pages = [
-      ProgramPage(
-        store: widget.store,
-        progs: widget.prog,
-        timer: _timer,
-        goToTab: (i) => setState(() => _tab = i),
+      // Program may run under a side camera column below the clock (iPhone Duo
+      // front screen); the other tabs stay clear of it.
+      SideSafe(
+        flow: true,
+        child: ProgramPage(
+          store: widget.store,
+          progs: widget.prog,
+          timer: _timer,
+          goToTab: (i) => setState(() => _tab = i),
+        ),
       ),
       // These tabs are single-column: on a wide screen keep them at a readable width.
-      _Readable(WorkoutPage(store: widget.store, timer: _timer)),
-      _Readable(WeightPage(store: widget.store)),
-      _Readable(FoodPage(store: widget.store, progs: widget.prog)),
-      _Readable(PhotosPage(store: widget.store, prog: widget.prog)),
+      SideSafe(
+        child: _Readable(WorkoutPage(store: widget.store, timer: _timer)),
+      ),
+      SideSafe(child: _Readable(WeightPage(store: widget.store))),
+      SideSafe(
+        child: _Readable(FoodPage(store: widget.store, progs: widget.prog)),
+      ),
+      SideSafe(
+        child: _Readable(PhotosPage(store: widget.store, prog: widget.prog)),
+      ),
     ];
     return Scaffold(
       body: SafeArea(
@@ -153,15 +164,15 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
             // (the Free log tab has its own timer card).
             if (_tab != 1) MiniRestBar(timer: _timer, showIdle: false),
             Expanded(
-              child: SideSafe(
-                child: IndexedStack(index: _tab, children: pages),
-              ),
+              child: IndexedStack(index: _tab, children: pages),
             ),
           ],
         ),
       ),
       // Ends before a side camera/status column (iPhone Duo front screen).
       bottomNavigationBar: SideSafe(
+        flow: true,
+        fill: true,
         child: NavigationBar(
           selectedIndex: _tab,
           onDestinationSelected: (i) => setState(() => _tab = i),

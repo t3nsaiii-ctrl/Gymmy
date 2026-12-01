@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// "Plates & chalk" design tokens.
@@ -304,12 +305,80 @@ class PlateDot extends StatelessWidget {
   );
 }
 
-/// Keeps page content clear of a side camera / status column (iPhone Duo front
-/// screen) while the page background and app bar still run edge to edge.
+/// iPhone Duo front screen (and similar): iOS puts the camera, clock and battery
+/// in a column down one side and reports the whole column as unsafe. Below the
+/// clock the column is empty, so scrolling content and the tab bar may use it;
+/// the top of the column is covered by [SideColumnMask]. iOS doesn't say where
+/// the clock ends, so [kSideColumnClear] is a guess from a real screenshot.
+const kSideColumnClear = 260.0;
+
+/// The side column's width and which side it's on, or null when there isn't one.
+({double width, bool right})? sideColumn(BuildContext context) {
+  if (defaultTargetPlatform != TargetPlatform.iOS) return null;
+  final mq = MediaQuery.of(context);
+  if (mq.size.width >= mq.size.height) return null; // portrait only
+  final p = mq.padding;
+  if (p.right >= 40 && p.left < 10) return (width: p.right, right: true);
+  if (p.left >= 40 && p.right < 10) return (width: p.left, right: false);
+  return null;
+}
+
+/// Keeps content clear of a side camera / status column while backgrounds run
+/// edge to edge. With [flow], content may run under the column below the clock
+/// (scrolling lists, the tab bar); it's left alone there, and anything that
+/// scrolls up into the clock area slides under [SideColumnMask]. Fixed things
+/// near the top must not use [flow].
 class SideSafe extends StatelessWidget {
   final Widget child;
-  const SideSafe({super.key, required this.child});
+  final bool flow;
+
+  /// With [flow]: also hide the column from widgets that pad themselves (the
+  /// tab bar), so they really use the full width.
+  final bool fill;
+  const SideSafe({
+    super.key,
+    required this.child,
+    this.flow = false,
+    this.fill = false,
+  });
   @override
-  Widget build(BuildContext context) =>
-      SafeArea(top: false, bottom: false, child: child);
+  Widget build(BuildContext context) {
+    if (!flow || sideColumn(context) == null) {
+      return SafeArea(top: false, bottom: false, child: child);
+    }
+    if (!fill) return child;
+    return MediaQuery.removePadding(
+      context: context,
+      removeLeft: true,
+      removeRight: true,
+      child: child,
+    );
+  }
+}
+
+/// Covers the top of the side column (camera + clock) so content flowing under
+/// the column below the clock disappears neatly as it scrolls up.
+class SideColumnMask extends StatelessWidget {
+  final Widget child;
+  const SideColumnMask({super.key, required this.child});
+  @override
+  Widget build(BuildContext context) {
+    final col = sideColumn(context);
+    if (col == null) return child;
+    return Stack(
+      children: [
+        child,
+        Positioned(
+          top: 0,
+          right: col.right ? 0 : null,
+          left: col.right ? null : 0,
+          width: col.width,
+          height: kSideColumnClear,
+          child: const ColoredBox(
+            color: C.floor,
+          ), // also blocks taps on hidden bits
+        ),
+      ],
+    );
+  }
 }

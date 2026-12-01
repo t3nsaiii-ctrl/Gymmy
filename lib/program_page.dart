@@ -593,6 +593,10 @@ class _WaveBar extends StatelessWidget {
 
 final _heroKey = GlobalKey();
 
+/// Items at the top of the Program home `left` list up to and including the
+/// next-workout card (kept clear of a side camera column).
+const _homeTopItems = 5;
+
 /// Wide enough for two columns: an unfolded iPhone Duo or other foldable, a tablet.
 const kWideLayout = 760.0;
 
@@ -617,7 +621,19 @@ class _HomeBody extends StatelessWidget {
             list: (c) => ListView(
               controller: c,
               padding: const EdgeInsets.fromLTRB(16, 0, 16, 32),
-              children: [...left, ...right],
+              children: [
+                // The top of the page (week, hero) starts beside the clock on an
+                // iPhone Duo front screen, so it stays clear of the column; the
+                // rest may run under it (SideSafe flow).
+                SideSafe(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: left.take(_homeTopItems).toList(),
+                  ),
+                ),
+                ...left.skip(_homeTopItems),
+                ...right,
+              ],
             ),
           );
         }
@@ -737,69 +753,71 @@ class _PinnedWorkout extends StatelessWidget {
     final sub = started == null
         ? 'Week ${day.week}, day ${day.day}'
         : '${fmtDuration((DateTime.now().millisecondsSinceEpoch - started) ~/ 1000)} so far';
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(
-        12,
-        6,
-        12,
-        10,
-      ), // room for the shadow inside the clip
-      child: Material(
-        color: C.red,
-        elevation: 6,
-        shadowColor: Colors.black,
-        borderRadius: BorderRadius.circular(14),
-        child: InkWell(
-          onTap: onTap,
+    return SideSafe(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(
+          12,
+          6,
+          12,
+          10,
+        ), // room for the shadow inside the clip
+        child: Material(
+          color: C.red,
+          elevation: 6,
+          shadowColor: Colors.black,
           borderRadius: BorderRadius.circular(14),
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(14, 8, 8, 8),
-            child: Row(
-              children: [
-                Flexible(
-                  flex: 3,
-                  child: Text(
-                    day.name,
-                    style: numeral(24, color: Colors.white),
-                    overflow: TextOverflow.ellipsis,
-                    maxLines: 1,
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  flex: 2,
-                  child: Text(
-                    sub,
-                    maxLines: 1,
-                    style: const TextStyle(
-                      color: Colors.white70,
-                      fontWeight: FontWeight.w500,
+          child: InkWell(
+            onTap: onTap,
+            borderRadius: BorderRadius.circular(14),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(14, 8, 8, 8),
+              child: Row(
+                children: [
+                  Flexible(
+                    flex: 3,
+                    child: Text(
+                      day.name,
+                      style: numeral(24, color: Colors.white),
+                      overflow: TextOverflow.ellipsis,
+                      maxLines: 1,
                     ),
-                    overflow: TextOverflow.ellipsis,
                   ),
-                ),
-                Text(
-                  started == null ? 'Start' : 'Continue',
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontWeight: FontWeight.w600,
+                  const SizedBox(width: 10),
+                  Expanded(
+                    flex: 2,
+                    child: Text(
+                      sub,
+                      maxLines: 1,
+                      style: const TextStyle(
+                        color: Colors.white70,
+                        fontWeight: FontWeight.w500,
+                      ),
+                      overflow: TextOverflow.ellipsis,
+                    ),
                   ),
-                ),
-                const SizedBox(width: 6),
-                Container(
-                  width: 34,
-                  height: 34,
-                  decoration: const BoxDecoration(
-                    color: Colors.white,
-                    shape: BoxShape.circle,
+                  Text(
+                    started == null ? 'Start' : 'Continue',
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
-                  child: const Icon(
-                    Icons.play_arrow_rounded,
-                    color: C.red,
-                    size: 24,
+                  const SizedBox(width: 6),
+                  Container(
+                    width: 34,
+                    height: 34,
+                    decoration: const BoxDecoration(
+                      color: Colors.white,
+                      shape: BoxShape.circle,
+                    ),
+                    child: const Icon(
+                      Icons.play_arrow_rounded,
+                      color: C.red,
+                      size: 24,
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),
@@ -1481,6 +1499,7 @@ class ProgramDayPage extends StatelessWidget {
           MiniRestBar(timer: timer),
           Expanded(
             child: SideSafe(
+              flow: true,
               child: ListenableBuilder(
                 listenable: prog,
                 builder: (context, _) {
@@ -1584,7 +1603,14 @@ class ProgramDayPage extends StatelessWidget {
                         return ListView(
                           padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
                           children: [
-                            ...exercises,
+                            // first group starts beside the clock: keep it clear
+                            SideSafe(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: exercises.take(2).toList(),
+                              ),
+                            ),
+                            ...exercises.skip(2),
                             const SizedBox(height: 24),
                             ...footer,
                           ],
