@@ -23,17 +23,20 @@ Future<Uint8List> buildBackup(AppStore store) async {
       if (k != 'lastBackup') k: prefs.get(k),
   };
   final arch = Archive();
-  final json = utf8.encode(jsonEncode({
-    'app': _appId,
-    'version': 1,
-    'created': DateTime.now().toIso8601String(),
-    'prefs': data,
-  }));
+  final json = utf8.encode(
+    jsonEncode({
+      'app': _appId,
+      'version': 1,
+      'created': DateTime.now().toIso8601String(),
+      'prefs': data,
+    }),
+  );
   arch.addFile(ArchiveFile.bytes('data.json', json));
   for (final c in store.checkIns()) {
     for (final p in c.poses) {
       final bytes = await store.photos.read(c.id, p);
-      if (bytes != null) arch.addFile(ArchiveFile.bytes('photos/${c.id}/$p.jpg', bytes));
+      if (bytes != null)
+        arch.addFile(ArchiveFile.bytes('photos/${c.id}/$p.jpg', bytes));
     }
   }
   return ZipEncoder().encodeBytes(arch);
@@ -47,15 +50,37 @@ class RestoreSummary {
 
 /// Restores a backup made by [buildBackup]. Logs, weights and program progress
 /// are replaced by the backup's; photos are added (existing ones are kept).
-Future<RestoreSummary> restoreBackup(Uint8List zip, AppStore store, Programs prog) async {
+Future<RestoreSummary> restoreBackup(
+  Uint8List zip,
+  AppStore store,
+  Programs prog,
+) async {
   final arch = ZipDecoder().decodeBytes(zip);
   final dataFile = arch.findFile('data.json');
-  if (dataFile == null) throw const FormatException('This file is not a Gymmy backup.');
-  final meta = jsonDecode(utf8.decode(dataFile.content)) as Map<String, dynamic>;
-  if (meta['app'] != _appId) throw const FormatException('This file is not a Gymmy backup.');
+  if (dataFile == null)
+    throw const FormatException('This file is not a Gymmy backup.');
+  final meta =
+      jsonDecode(utf8.decode(dataFile.content)) as Map<String, dynamic>;
+  if (meta['app'] != _appId)
+    throw const FormatException('This file is not a Gymmy backup.');
 
   final prefs = await SharedPreferences.getInstance();
-  for (final k in ['workouts', 'weights', 'restSeconds', 'goalWeight', 'activeProgram', 'dayNotes', 'weighReminderOn', 'weighReminderMinutes', for (final m in programs) ...[m.logsKey, '${m.logsKey}_swaps', '${m.logsKey}_pairs'], ...FoodStore.keys]) {
+  for (final k in [
+    'workouts',
+    'weights',
+    'restSeconds',
+    'goalWeight',
+    'activeProgram',
+    'dayNotes',
+    'weighReminderOn',
+    'weighReminderMinutes',
+    for (final m in programs) ...[
+      m.logsKey,
+      '${m.logsKey}_swaps',
+      '${m.logsKey}_pairs',
+    ],
+    ...FoodStore.keys,
+  ]) {
     await prefs.remove(k);
   }
   final data = (meta['prefs'] as Map<String, dynamic>);
@@ -74,7 +99,10 @@ Future<RestoreSummary> restoreBackup(Uint8List zip, AppStore store, Programs pro
     }
   }
 
-  final existing = {for (final c in store.checkIns()) for (final p in c.poses) '${c.id}/$p'};
+  final existing = {
+    for (final c in store.checkIns())
+      for (final p in c.poses) '${c.id}/$p',
+  };
   var added = 0, skipped = 0;
   for (final f in arch.files) {
     final m = RegExp(r'^photos/([^/]+)/([a-z]+)\.jpg$').firstMatch(f.name);
@@ -89,12 +117,21 @@ Future<RestoreSummary> restoreBackup(Uint8List zip, AppStore store, Programs pro
   }
   await store.reload();
   await prog.reload();
-  return RestoreSummary(added, skipped, DateTime.tryParse(meta['created'] as String? ?? ''));
+  return RestoreSummary(
+    added,
+    skipped,
+    DateTime.tryParse(meta['created'] as String? ?? ''),
+  );
 }
 
 /// Bottom sheet with "Save backup" and "Restore from backup".
-Future<void> showBackupSheet(BuildContext context, AppStore store, Programs prog) {
+Future<void> showBackupSheet(
+  BuildContext context,
+  AppStore store,
+  Programs prog,
+) {
   return showModalBottomSheet(
+    useSafeArea: true,
     context: context,
     showDragHandle: true,
     isScrollControlled: true,
@@ -122,23 +159,31 @@ class _BackupSheetState extends State<_BackupSheet> {
     });
     try {
       final bytes = await buildBackup(widget.store);
-      final name = 'gymmy-backup-${DateFormat('yyyy-MM-dd').format(DateTime.now())}.zip';
+      final name =
+          'gymmy-backup-${DateFormat('yyyy-MM-dd').format(DateTime.now())}.zip';
       if (!mounted) return;
       final box = context.findRenderObject() as RenderBox?;
-      final res = await SharePlus.instance.share(ShareParams(
-        sharePositionOrigin: box == null ? null : box.localToGlobal(Offset.zero) & box.size,
-        files: [XFile.fromData(bytes, mimeType: 'application/zip', name: name)],
-        fileNameOverrides: [name],
-        title: 'Gymmy backup',
-        downloadFallbackEnabled: true,
-      ));
-      if (res.status != ShareResultStatus.dismissed) widget.store.markBackedUp();
+      final res = await SharePlus.instance.share(
+        ShareParams(
+          sharePositionOrigin: box == null
+              ? null
+              : box.localToGlobal(Offset.zero) & box.size,
+          files: [
+            XFile.fromData(bytes, mimeType: 'application/zip', name: name),
+          ],
+          fileNameOverrides: [name],
+          title: 'Gymmy backup',
+          downloadFallbackEnabled: true,
+        ),
+      );
+      if (res.status != ShareResultStatus.dismissed)
+        widget.store.markBackedUp();
       setState(() {
         _error = false;
         _message = res.status == ShareResultStatus.dismissed
             ? 'Backup not saved. The share sheet was closed.'
             : 'Backup ready (${(bytes.length / 1024 / 1024).toStringAsFixed(1)} MB). '
-                'Save it to Files, Google Drive or iCloud Drive.';
+                  'Save it to Files, Google Drive or iCloud Drive.';
       });
     } catch (e) {
       setState(() {
@@ -156,16 +201,26 @@ class _BackupSheetState extends State<_BackupSheet> {
       builder: (ctx) => AlertDialog(
         title: const Text('Restore from backup?'),
         content: const Text(
-            'Your workout logs, weights and program progress on this device will be replaced by the backup. '
-            'Photos from the backup are added; photos already here are kept.'),
+          'Your workout logs, weights and program progress on this device will be replaced by the backup. '
+          'Photos from the backup are added; photos already here are kept.',
+        ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
-          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Choose backup file')),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Choose backup file'),
+          ),
         ],
       ),
     );
     if (ok != true) return;
-    final picked = await FilePicker.pickFiles(type: FileType.custom, allowedExtensions: ['zip']);
+    final picked = await FilePicker.pickFiles(
+      type: FileType.custom,
+      allowedExtensions: ['zip'],
+    );
     if (picked.isEmpty) return;
     setState(() {
       _busy = 'Restoring…';
@@ -176,7 +231,8 @@ class _BackupSheetState extends State<_BackupSheet> {
       final r = await restoreBackup(bytes, widget.store, widget.prog);
       setState(() {
         _error = false;
-        _message = 'Restored${r.created == null ? '' : ' backup from ${DateFormat('d MMM yyyy').format(r.created!)}'}. '
+        _message =
+            'Restored${r.created == null ? '' : ' backup from ${DateFormat('d MMM yyyy').format(r.created!)}'}. '
             '${r.photosAdded} photo${r.photosAdded == 1 ? '' : 's'} added'
             '${r.photosSkipped > 0 ? ', ${r.photosSkipped} already here' : ''}.';
       });
@@ -199,7 +255,10 @@ class _BackupSheetState extends State<_BackupSheet> {
   Widget build(BuildContext context) {
     final tt = Theme.of(context).textTheme;
     final last = widget.store.lastBackup;
-    final photos = widget.store.checkIns().fold<int>(0, (a, c) => a + c.poses.length);
+    final photos = widget.store.checkIns().fold<int>(
+      0,
+      (a, c) => a + c.poses.length,
+    );
     return SafeArea(
       child: Padding(
         padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
@@ -215,18 +274,29 @@ class _BackupSheetState extends State<_BackupSheet> {
               style: tt.bodySmall,
             ),
             const SizedBox(height: 6),
-            Text(last == null ? 'No backup made yet.' : 'Last backup: ${DateFormat('EEE d MMM yyyy, h:mm a').format(last)}',
-                style: tt.labelMedium?.copyWith(color: last == null ? C.yellow : C.dust)),
+            Text(
+              last == null
+                  ? 'No backup made yet.'
+                  : 'Last backup: ${DateFormat('EEE d MMM yyyy, h:mm a').format(last)}',
+              style: tt.labelMedium?.copyWith(
+                color: last == null ? C.yellow : C.dust,
+              ),
+            ),
             const SizedBox(height: 16),
             FilledButton.icon(
-              style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52), backgroundColor: C.green),
+              style: FilledButton.styleFrom(
+                minimumSize: const Size.fromHeight(52),
+                backgroundColor: C.green,
+              ),
               onPressed: _busy == null ? _export : null,
               icon: const Icon(Icons.save_alt),
               label: const Text('Save backup'),
             ),
             const SizedBox(height: 10),
             OutlinedButton.icon(
-              style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(52)),
+              style: OutlinedButton.styleFrom(
+                minimumSize: const Size.fromHeight(52),
+              ),
               onPressed: _busy == null ? _import : null,
               icon: const Icon(Icons.restore),
               label: const Text('Restore from backup'),
@@ -234,16 +304,27 @@ class _BackupSheetState extends State<_BackupSheet> {
             if (_busy != null)
               Padding(
                 padding: const EdgeInsets.only(top: 16),
-                child: Row(children: [
-                  const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)),
-                  const SizedBox(width: 10),
-                  Text(_busy!),
-                ]),
+                child: Row(
+                  children: [
+                    const SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    ),
+                    const SizedBox(width: 10),
+                    Text(_busy!),
+                  ],
+                ),
               ),
             if (_message != null)
               Padding(
                 padding: const EdgeInsets.only(top: 16),
-                child: Text(_message!, style: tt.bodyMedium?.copyWith(color: _error ? C.red : C.chalk)),
+                child: Text(
+                  _message!,
+                  style: tt.bodyMedium?.copyWith(
+                    color: _error ? C.red : C.chalk,
+                  ),
+                ),
               ),
           ],
         ),

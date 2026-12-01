@@ -117,16 +117,20 @@ class BodyOverlayPainter extends CustomPainter {
     canvas.drawPath(body, stroke);
 
     final headCenter = Offset(cx + (pose == 'side' ? 0.012 * H : 0), y(0.065));
-    final head = Rect.fromCenter(center: headCenter, width: 0.095 * H, height: 0.128 * H);
+    final head = Rect.fromCenter(
+      center: headCenter,
+      width: 0.095 * H,
+      height: 0.128 * H,
+    );
     canvas.drawOval(head, fill);
     canvas.drawOval(head, stroke);
-
   }
 
   Path _smoothClosed(List<Offset> pts) {
     final path = Path();
     final n = pts.length;
-    Offset mid(Offset a, Offset b) => Offset((a.dx + b.dx) / 2, (a.dy + b.dy) / 2);
+    Offset mid(Offset a, Offset b) =>
+        Offset((a.dx + b.dx) / 2, (a.dy + b.dy) / 2);
     path.moveTo(mid(pts[n - 1], pts[0]).dx, mid(pts[n - 1], pts[0]).dy);
     for (var i = 0; i < n; i++) {
       final cur = pts[i];
@@ -154,9 +158,13 @@ class BodyOverlayPainter extends CustomPainter {
   void _label(Canvas c, String s, Offset at) {
     final tp = TextPainter(
       text: TextSpan(
-          text: s,
-          style: const TextStyle(
-              color: Colors.white70, fontSize: 11, fontWeight: FontWeight.w600)),
+        text: s,
+        style: const TextStyle(
+          color: Colors.white70,
+          fontSize: 11,
+          fontWeight: FontWeight.w600,
+        ),
+      ),
       textDirection: TextDirection.ltr,
     )..layout();
     tp.paint(c, at);

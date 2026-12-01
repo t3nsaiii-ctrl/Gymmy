@@ -19,7 +19,8 @@ class RestTimer extends ChangeNotifier with WidgetsBindingObserver {
   /// While the app is in the background, let the phone notify you when rest ends.
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.paused || state == AppLifecycleState.hidden) {
+    if (state == AppLifecycleState.paused ||
+        state == AppLifecycleState.hidden) {
       if (_end != null) RestNotifier.instance.scheduleRestOver(_end!);
     } else if (state == AppLifecycleState.resumed) {
       RestNotifier.instance.cancel();
@@ -136,17 +137,20 @@ class RestTimerCard extends StatelessWidget {
         final big = timer.running
             ? '${secs ~/ 60}:${(secs % 60).toString().padLeft(2, '0')}'
             : timer.justFinished
-                ? 'GO'
-                : '${store.restSeconds}';
+            ? 'GO'
+            : '${store.restSeconds}';
         final small = timer.running
             ? 'Tap to restart'
             : timer.justFinished
-                ? 'Next set'
-                : 'Tap to rest';
+            ? 'Next set'
+            : 'Tap to rest';
         return Container(
           margin: const EdgeInsets.fromLTRB(16, 4, 16, 8),
           padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(color: C.mat, borderRadius: BorderRadius.circular(20)),
+          decoration: BoxDecoration(
+            color: C.mat,
+            borderRadius: BorderRadius.circular(20),
+          ),
           child: Row(
             children: [
               Semantics(
@@ -158,16 +162,30 @@ class RestTimerCard extends StatelessWidget {
                     width: 132,
                     height: 132,
                     child: CustomPaint(
-                      painter: _PlateRing(progress, ring, timer.running || timer.justFinished),
+                      painter: _PlateRing(
+                        progress,
+                        ring,
+                        timer.running || timer.justFinished,
+                      ),
                       child: Center(
                         child: Column(
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             Text(big, style: numeral(timer.running ? 40 : 44)),
                             if (!timer.running && !timer.justFinished)
-                              Text('sec', style: numeral(14, color: C.dust, w: FontWeight.w500)),
+                              Text(
+                                'sec',
+                                style: numeral(
+                                  14,
+                                  color: C.dust,
+                                  w: FontWeight.w500,
+                                ),
+                              ),
                             const SizedBox(height: 2),
-                            Text(small, style: Theme.of(context).textTheme.labelSmall),
+                            Text(
+                              small,
+                              style: Theme.of(context).textTheme.labelSmall,
+                            ),
                           ],
                         ),
                       ),
@@ -180,7 +198,10 @@ class RestTimerCard extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('Rest between sets', style: Theme.of(context).textTheme.titleSmall),
+                    Text(
+                      'Rest between sets',
+                      style: Theme.of(context).textTheme.titleSmall,
+                    ),
                     const SizedBox(height: 10),
                     SizedBox(
                       width: double.infinity,
@@ -200,14 +221,18 @@ class RestTimerCard extends StatelessWidget {
                       children: [
                         Expanded(
                           child: OutlinedButton(
-                            onPressed: timer.running ? () => timer.addTime(15) : null,
+                            onPressed: timer.running
+                                ? () => timer.addTime(15)
+                                : null,
                             child: const Text('+15s'),
                           ),
                         ),
                         const SizedBox(width: 8),
                         Expanded(
                           child: OutlinedButton(
-                            onPressed: timer.running || timer.justFinished ? timer.stop : null,
+                            onPressed: timer.running || timer.justFinished
+                                ? timer.stop
+                                : null,
                             child: const Text('Stop'),
                           ),
                         ),
@@ -236,20 +261,33 @@ class _PlateRing extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final c = size.center(Offset.zero);
     final r = size.shortestSide / 2 - 8;
-    canvas.drawCircle(c, r, Paint()
-      ..color = C.steel
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 14);
-    canvas.drawArc(Rect.fromCircle(center: c, radius: r), -math.pi / 2, 2 * math.pi * progress, false,
-        Paint()
-          ..color = active ? color : color.withValues(alpha: 0.85)
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 14
-          ..strokeCap = StrokeCap.butt);
-    canvas.drawCircle(c, r - 14, Paint()
-      ..color = C.rim
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1);
+    canvas.drawCircle(
+      c,
+      r,
+      Paint()
+        ..color = C.steel
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 14,
+    );
+    canvas.drawArc(
+      Rect.fromCircle(center: c, radius: r),
+      -math.pi / 2,
+      2 * math.pi * progress,
+      false,
+      Paint()
+        ..color = active ? color : color.withValues(alpha: 0.85)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 14
+        ..strokeCap = StrokeCap.butt,
+    );
+    canvas.drawCircle(
+      c,
+      r - 14,
+      Paint()
+        ..color = C.rim
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1,
+    );
   }
 
   @override

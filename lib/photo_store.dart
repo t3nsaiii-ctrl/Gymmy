@@ -2,13 +2,16 @@ import 'dart:typed_data';
 
 import 'package:intl/intl.dart';
 
-import 'photo_store_io.dart' if (dart.library.js_interop) 'photo_store_web.dart' as impl;
+import 'photo_store_io.dart'
+    if (dart.library.js_interop) 'photo_store_web.dart'
+    as impl;
 
 final checkInIdFmt = DateFormat('yyyy-MM-dd_HHmmss');
 
 /// Parse "yyyy-MM-dd_HHmmss" (intl can't parse the run-together time digits).
 DateTime? parseCheckInId(String id) {
-  final m = RegExp(r'^(\d{4})-(\d{2})-(\d{2})_(\d{2})(\d{2})(\d{2})$').firstMatch(id);
+  final m = RegExp(r'^(\d{4})-(\d{2})-(\d{2})_(\d{2})(\d{2})(\d{2})$')
+      .firstMatch(id);
   if (m == null) return null;
   final n = [for (var i = 1; i <= 6; i++) int.parse(m.group(i)!)];
   return DateTime(n[0], n[1], n[2], n[3], n[4], n[5]);

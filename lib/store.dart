@@ -29,13 +29,16 @@ class Exercise {
   String name;
   List<SetEntry> sets;
   Exercise(this.name, [List<SetEntry>? sets]) : sets = sets ?? [];
-  Map<String, dynamic> toJson() =>
-      {'name': name, 'sets': sets.map((s) => s.toJson()).toList()};
+  Map<String, dynamic> toJson() => {
+    'name': name,
+    'sets': sets.map((s) => s.toJson()).toList(),
+  };
   factory Exercise.fromJson(Map<String, dynamic> j) => Exercise(
-      j['name'] as String,
-      (j['sets'] as List)
-          .map((s) => SetEntry.fromJson(s as Map<String, dynamic>))
-          .toList());
+    j['name'] as String,
+    (j['sets'] as List)
+        .map((s) => SetEntry.fromJson(s as Map<String, dynamic>))
+        .toList(),
+  );
 }
 
 class AppStore extends ChangeNotifier {
@@ -48,7 +51,8 @@ class AppStore extends ChangeNotifier {
   Map<String, double> weights = {};
   int restSeconds = 90;
   double? goalWeight;
-  Map<String, Map<String, dynamic>> dayNotes = {}; // free-log day -> {n: note, f: feel}
+  Map<String, Map<String, dynamic>> dayNotes =
+      {}; // free-log day -> {n: note, f: feel}
   bool weighReminderOn = false;
   int weighReminderMinutes = 7 * 60 + 30; // 7:30 am
 
@@ -91,17 +95,21 @@ class AppStore extends ChangeNotifier {
     dayNotes = {};
     final dn = _p.getString('dayNotes');
     if (dn != null) {
-      dayNotes = (jsonDecode(dn) as Map<String, dynamic>)
-          .map((k, v) => MapEntry(k, Map<String, dynamic>.from(v as Map)));
+      dayNotes = (jsonDecode(dn) as Map<String, dynamic>).map(
+        (k, v) => MapEntry(k, Map<String, dynamic>.from(v as Map)),
+      );
     }
     final w = _p.getString('workouts');
     if (w != null) {
       final m = jsonDecode(w) as Map<String, dynamic>;
-      workouts = m.map((k, v) => MapEntry(
+      workouts = m.map(
+        (k, v) => MapEntry(
           k,
           (v as List)
               .map((e) => Exercise.fromJson(e as Map<String, dynamic>))
-              .toList()));
+              .toList(),
+        ),
+      );
     }
     final wt = _p.getString('weights');
     if (wt != null) {
@@ -116,8 +124,12 @@ class AppStore extends ChangeNotifier {
 
   Future<void> _saveWorkouts() async {
     workouts.removeWhere((k, v) => v.isEmpty);
-    await _p.setString('workouts',
-        jsonEncode(workouts.map((k, v) => MapEntry(k, v.map((e) => e.toJson()).toList()))));
+    await _p.setString(
+      'workouts',
+      jsonEncode(
+        workouts.map((k, v) => MapEntry(k, v.map((e) => e.toJson()).toList())),
+      ),
+    );
   }
 
   // ---------- Workouts ----------
@@ -154,7 +166,8 @@ class AppStore extends ChangeNotifier {
         names.add(e.name);
       }
     }
-    final l = names.toList()..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
+    final l = names.toList()
+      ..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
     return l;
   }
 
@@ -173,7 +186,8 @@ class AppStore extends ChangeNotifier {
 
   /// Summary of the previous session for this exercise before [day].
   String? previousSummary(String name, String day) {
-    final days = workouts.keys.where((d) => d.compareTo(day) < 0).toList()..sort();
+    final days = workouts.keys.where((d) => d.compareTo(day) < 0).toList()
+      ..sort();
     for (final d in days.reversed) {
       for (final e in workouts[d]!) {
         if (e.name.toLowerCase() == name.toLowerCase() && e.sets.isNotEmpty) {
@@ -207,10 +221,10 @@ class AppStore extends ChangeNotifier {
 
   /// Reschedule the morning weigh-in reminders (skips today once logged).
   Future<void> syncReminders() => RestNotifier.instance.syncWeighIns(
-        enabled: weighReminderOn,
-        minutes: weighReminderMinutes,
-        loggedToday: weights.containsKey(dayKey(DateTime.now())),
-      );
+    enabled: weighReminderOn,
+    minutes: weighReminderMinutes,
+    loggedToday: weights.containsKey(dayKey(DateTime.now())),
+  );
 
   Future<void> setWeighReminder({required bool on, int? minutes}) async {
     weighReminderOn = on;
@@ -226,7 +240,9 @@ class AppStore extends ChangeNotifier {
   int? feelFor(String day) => dayNotes[day]?['f'] as int?;
 
   void _saveDayNotes() {
-    dayNotes.removeWhere((k, v) => (v['n'] as String? ?? '').isEmpty && v['f'] == null);
+    dayNotes.removeWhere(
+      (k, v) => (v['n'] as String? ?? '').isEmpty && v['f'] == null,
+    );
     _p.setString('dayNotes', jsonEncode(dayNotes));
   }
 
@@ -252,8 +268,9 @@ class AppStore extends ChangeNotifier {
   }
 
   List<MapEntry<DateTime, double>> get weightSeries {
-    final l = weights.entries.map((e) => MapEntry(parseDay(e.key), e.value)).toList()
-      ..sort((a, b) => a.key.compareTo(b.key));
+    final l =
+        weights.entries.map((e) => MapEntry(parseDay(e.key), e.value)).toList()
+          ..sort((a, b) => a.key.compareTo(b.key));
     return l;
   }
 

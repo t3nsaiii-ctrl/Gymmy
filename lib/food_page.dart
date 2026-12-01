@@ -919,139 +919,142 @@ class _AddFoodPageState extends State<AddFoodPage> {
           ),
         ],
       ),
-      body: Column(
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
-            child: TextField(
-              controller: _q,
-              autofocus: true,
-              textInputAction: TextInputAction.search,
-              onChanged: _changed,
-              onSubmitted: (v) {
-                _debounce?.cancel();
-                if (v.trim().length >= 2) _searchOnline(v.trim());
-              },
-              decoration: InputDecoration(
-                hintText: 'Search foods, e.g. chobani yoghurt',
-                prefixIcon: const Icon(Icons.search),
-                suffixIcon: q.isEmpty
-                    ? null
-                    : IconButton(
-                        onPressed: () {
-                          _q.clear();
-                          _changed('');
-                        },
-                        icon: const Icon(Icons.close),
-                      ),
+      body: SideSafe(
+        child: Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+              child: TextField(
+                controller: _q,
+                autofocus: true,
+                textInputAction: TextInputAction.search,
+                onChanged: _changed,
+                onSubmitted: (v) {
+                  _debounce?.cancel();
+                  if (v.trim().length >= 2) _searchOnline(v.trim());
+                },
+                decoration: InputDecoration(
+                  hintText: 'Search foods, e.g. chobani yoghurt',
+                  prefixIcon: const Icon(Icons.search),
+                  suffixIcon: q.isEmpty
+                      ? null
+                      : IconButton(
+                          onPressed: () {
+                            _q.clear();
+                            _changed('');
+                          },
+                          icon: const Icon(Icons.close),
+                        ),
+                ),
               ),
             ),
-          ),
-          SizedBox(
-            height: 40,
-            child: ListView(
-              scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              children: [
-                ActionChip(
-                  avatar: const Icon(Icons.qr_code_scanner, size: 16),
-                  label: const Text('Scan barcode'),
-                  onPressed: _scan,
-                ),
-                const SizedBox(width: 6),
-                if (!widget.pickOnly) ...[
+            SizedBox(
+              height: 40,
+              child: ListView(
+                scrollDirection: Axis.horizontal,
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                children: [
                   ActionChip(
-                    avatar: const Icon(Icons.bolt, size: 16),
-                    label: const Text('Quick add'),
-                    onPressed: () async {
-                      final r = await showQuickAddSheet(
-                        context,
-                        meal: widget.meal,
-                      );
-                      if (r == null || !context.mounted) return;
-                      food.quickAdd(widget.day, r.meal, r.name, r.macros);
-                      Navigator.pop(context);
-                    },
+                    avatar: const Icon(Icons.qr_code_scanner, size: 16),
+                    label: const Text('Scan barcode'),
+                    onPressed: _scan,
                   ),
                   const SizedBox(width: 6),
-                ],
-                ActionChip(
-                  avatar: const Icon(Icons.edit_note, size: 16),
-                  label: const Text('Create food'),
-                  onPressed: () => _create(),
-                ),
-              ],
-            ),
-          ),
-          if (_loading) const LinearProgressIndicator(minHeight: 2),
-          Expanded(
-            child: ListView(
-              padding: const EdgeInsets.fromLTRB(12, 0, 12, 32),
-              children: [
-                if (recipes.isNotEmpty) ...[
-                  section('Your recipes'),
-                  for (final r in recipes)
-                    _FoodTile(
-                      title: r.name,
-                      meta: '1 serving · ${_g(r.perServing.protein)} g protein',
-                      kcal: _n(r.perServing.kcal),
-                      icon: Icons.menu_book_outlined,
-                      onTap: () => _pickRecipe(r),
+                  if (!widget.pickOnly) ...[
+                    ActionChip(
+                      avatar: const Icon(Icons.bolt, size: 16),
+                      label: const Text('Quick add'),
+                      onPressed: () async {
+                        final r = await showQuickAddSheet(
+                          context,
+                          meal: widget.meal,
+                        );
+                        if (r == null || !context.mounted) return;
+                        food.quickAdd(widget.day, r.meal, r.name, r.macros);
+                        Navigator.pop(context);
+                      },
                     ),
+                    const SizedBox(width: 6),
+                  ],
+                  ActionChip(
+                    avatar: const Icon(Icons.edit_note, size: 16),
+                    label: const Text('Create food'),
+                    onPressed: () => _create(),
+                  ),
                 ],
-                if (saved.isNotEmpty) ...[
-                  section(q.isEmpty ? 'Recent' : 'Your foods'),
-                  for (final f in saved) _foodTile(f),
-                ],
-                if (australian.isNotEmpty) ...[
-                  section('Australian foods'),
-                  for (final f in australian.take(q.length < 3 ? 8 : 25))
-                    _foodTile(f),
-                ],
-                if (q.length >= 3) ...[
-                  section('Packaged products (Open Food Facts)'),
-                  if (_error != null)
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(8, 4, 8, 4),
-                      child: Row(
-                        children: [
-                          Expanded(child: Text(_error!, style: tt.bodySmall)),
-                          TextButton(
-                            onPressed: () => _searchOnline(q, retry: true),
-                            child: const Text('Retry'),
-                          ),
-                        ],
+              ),
+            ),
+            if (_loading) const LinearProgressIndicator(minHeight: 2),
+            Expanded(
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(12, 0, 12, 32),
+                children: [
+                  if (recipes.isNotEmpty) ...[
+                    section('Your recipes'),
+                    for (final r in recipes)
+                      _FoodTile(
+                        title: r.name,
+                        meta:
+                            '1 serving · ${_g(r.perServing.protein)} g protein',
+                        kcal: _n(r.perServing.kcal),
+                        icon: Icons.menu_book_outlined,
+                        onTap: () => _pickRecipe(r),
                       ),
-                    )
-                  else if (_loading && online.isEmpty)
-                    Padding(
-                      padding: const EdgeInsets.all(8),
-                      child: Text('Searching…', style: tt.bodySmall),
-                    )
-                  else if (online.isEmpty)
-                    Padding(
-                      padding: const EdgeInsets.all(8),
-                      child: Text(
-                        'No matches. Try fewer words, scan the barcode, or create the food.',
-                        style: tt.bodySmall,
+                  ],
+                  if (saved.isNotEmpty) ...[
+                    section(q.isEmpty ? 'Recent' : 'Your foods'),
+                    for (final f in saved) _foodTile(f),
+                  ],
+                  if (australian.isNotEmpty) ...[
+                    section('Australian foods'),
+                    for (final f in australian.take(q.length < 3 ? 8 : 25))
+                      _foodTile(f),
+                  ],
+                  if (q.length >= 3) ...[
+                    section('Packaged products (Open Food Facts)'),
+                    if (_error != null)
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(8, 4, 8, 4),
+                        child: Row(
+                          children: [
+                            Expanded(child: Text(_error!, style: tt.bodySmall)),
+                            TextButton(
+                              onPressed: () => _searchOnline(q, retry: true),
+                              child: const Text('Retry'),
+                            ),
+                          ],
+                        ),
+                      )
+                    else if (_loading && online.isEmpty)
+                      Padding(
+                        padding: const EdgeInsets.all(8),
+                        child: Text('Searching…', style: tt.bodySmall),
+                      )
+                    else if (online.isEmpty)
+                      Padding(
+                        padding: const EdgeInsets.all(8),
+                        child: Text(
+                          'No matches. Try fewer words, scan the barcode, or create the food.',
+                          style: tt.bodySmall,
+                        ),
+                      )
+                    else
+                      for (final f in online.take(30)) _foodTile(f),
+                  ],
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(4, 20, 4, 0),
+                    child: Text(
+                      'Australian foods: $afcdCredit. Packaged products: Open Food Facts.',
+                      style: tt.labelSmall?.copyWith(
+                        color: C.dust.withValues(alpha: 0.7),
                       ),
-                    )
-                  else
-                    for (final f in online.take(30)) _foodTile(f),
-                ],
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(4, 20, 4, 0),
-                  child: Text(
-                    'Australian foods: $afcdCredit. Packaged products: Open Food Facts.',
-                    style: tt.labelSmall?.copyWith(
-                      color: C.dust.withValues(alpha: 0.7),
                     ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -1225,54 +1228,56 @@ class _ScanPageState extends State<ScanPage> {
           ),
         ],
       ),
-      body: Stack(
-        alignment: Alignment.center,
-        children: [
-          MobileScanner(
-            controller: _c,
-            onDetect: (capture) {
-              if (_done) return;
-              for (final b in capture.barcodes) {
-                final v = b.rawValue;
-                if (v != null && RegExp(r'^\d{6,14}$').hasMatch(v)) {
-                  _done = true;
-                  HapticFeedback.mediumImpact();
-                  Navigator.pop(context, v);
-                  return;
+      body: SideSafe(
+        child: Stack(
+          alignment: Alignment.center,
+          children: [
+            MobileScanner(
+              controller: _c,
+              onDetect: (capture) {
+                if (_done) return;
+                for (final b in capture.barcodes) {
+                  final v = b.rawValue;
+                  if (v != null && RegExp(r'^\d{6,14}$').hasMatch(v)) {
+                    _done = true;
+                    HapticFeedback.mediumImpact();
+                    Navigator.pop(context, v);
+                    return;
+                  }
                 }
-              }
-            },
-            errorBuilder: (context, error) => Center(
-              child: Padding(
-                padding: const EdgeInsets.all(24),
-                child: Text(
-                  error.errorCode == MobileScannerErrorCode.permissionDenied
-                      ? 'Gymmy needs the camera to scan barcodes. Allow camera access in your phone settings.'
-                      : "The camera couldn't start. Close other apps using it and try again.",
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(color: Colors.white),
+              },
+              errorBuilder: (context, error) => Center(
+                child: Padding(
+                  padding: const EdgeInsets.all(24),
+                  child: Text(
+                    error.errorCode == MobileScannerErrorCode.permissionDenied
+                        ? 'Gymmy needs the camera to scan barcodes. Allow camera access in your phone settings.'
+                        : "The camera couldn't start. Close other apps using it and try again.",
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(color: Colors.white),
+                  ),
                 ),
               ),
             ),
-          ),
-          IgnorePointer(
-            child: Container(
-              width: 280,
-              height: 150,
-              decoration: BoxDecoration(
-                border: Border.all(color: Colors.white, width: 3),
-                borderRadius: BorderRadius.circular(16),
+            IgnorePointer(
+              child: Container(
+                width: 280,
+                height: 150,
+                decoration: BoxDecoration(
+                  border: Border.all(color: Colors.white, width: 3),
+                  borderRadius: BorderRadius.circular(16),
+                ),
               ),
             ),
-          ),
-          const Positioned(
-            bottom: 48,
-            child: Text(
-              'Line the barcode up in the box',
-              style: TextStyle(color: Colors.white),
+            const Positioned(
+              bottom: 48,
+              child: Text(
+                'Line the barcode up in the box',
+                style: TextStyle(color: Colors.white),
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -1331,6 +1336,7 @@ Future<AmountResult?> showAmountSheet(
   String unitHint = 'g',
 }) {
   return showModalBottomSheet<AmountResult>(
+    useSafeArea: true,
     context: context,
     isScrollControlled: true,
     showDragHandle: true,
@@ -1746,6 +1752,7 @@ Future<QuickAddResult?> showQuickAddSheet(
   var kj = false;
   var m = entry?.meal ?? meal;
   return showModalBottomSheet<QuickAddResult>(
+    useSafeArea: true,
     context: context,
     isScrollControlled: true,
     showDragHandle: true,
@@ -1865,6 +1872,7 @@ Future<Food?> showCustomFoodSheet(
   final s = TextEditingController();
   var kj = true; // Australian labels lead with kJ
   return showModalBottomSheet<Food>(
+    useSafeArea: true,
     context: context,
     isScrollControlled: true,
     showDragHandle: true,
@@ -1989,6 +1997,7 @@ Future<void> showTargetsSheet(BuildContext context, AppStore store) {
   final kg = series.isEmpty ? null : series.last.value;
   final maint = food.maintenance(store.weights);
   return showModalBottomSheet<void>(
+    useSafeArea: true,
     context: context,
     isScrollControlled: true,
     showDragHandle: true,
@@ -2154,38 +2163,41 @@ class RecipesPage extends StatelessWidget {
           icon: const Icon(Icons.add),
           label: const Text('New recipe'),
         ),
-        body: food.recipes.isEmpty
-            ? Center(
-                child: Padding(
-                  padding: const EdgeInsets.all(32),
-                  child: Text(
-                    'Make a recipe from its ingredients and their weights, then log it by the serving.',
-                    style: tt.bodyMedium?.copyWith(color: C.dust),
-                    textAlign: TextAlign.center,
+        body: SideSafe(
+          child: food.recipes.isEmpty
+              ? Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(32),
+                    child: Text(
+                      'Make a recipe from its ingredients and their weights, then log it by the serving.',
+                      style: tt.bodyMedium?.copyWith(color: C.dust),
+                      textAlign: TextAlign.center,
+                    ),
                   ),
-                ),
-              )
-            : ListView(
-                padding: const EdgeInsets.fromLTRB(12, 4, 12, 96),
-                children: [
-                  for (final r in food.recipes)
-                    _FoodTile(
-                      title: r.name,
-                      detail:
-                          'Makes ${_g(r.servings)} serving${r.servings == 1 ? '' : 's'}, ${r.ingredients.length} ingredients',
-                      meta:
-                          'Per serving · ${_g(r.perServing.protein)} g protein',
-                      kcal: _n(r.perServing.kcal),
-                      icon: Icons.menu_book_outlined,
-                      onTap: () => Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (_) => RecipeEditor(store: store, recipe: r),
+                )
+              : ListView(
+                  padding: const EdgeInsets.fromLTRB(12, 4, 12, 96),
+                  children: [
+                    for (final r in food.recipes)
+                      _FoodTile(
+                        title: r.name,
+                        detail:
+                            'Makes ${_g(r.servings)} serving${r.servings == 1 ? '' : 's'}, ${r.ingredients.length} ingredients',
+                        meta:
+                            'Per serving · ${_g(r.perServing.protein)} g protein',
+                        kcal: _n(r.perServing.kcal),
+                        icon: Icons.menu_book_outlined,
+                        onTap: () => Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) =>
+                                RecipeEditor(store: store, recipe: r),
+                          ),
                         ),
                       ),
-                    ),
-                ],
-              ),
+                  ],
+                ),
+        ),
       ),
     );
   }
@@ -2324,138 +2336,140 @@ class _RecipeEditorState extends State<RecipeEditor> {
           ),
         ],
       ),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 4, 16, 40),
-        children: [
-          TextField(
-            controller: _name,
-            textCapitalization: TextCapitalization.sentences,
-            decoration: const InputDecoration(
-              labelText: 'Recipe name',
-              hintText: 'Chicken burrito bowls',
+      body: SideSafe(
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 40),
+          children: [
+            TextField(
+              controller: _name,
+              textCapitalization: TextCapitalization.sentences,
+              decoration: const InputDecoration(
+                labelText: 'Recipe name',
+                hintText: 'Chicken burrito bowls',
+              ),
+              onChanged: (_) => setState(() {}),
             ),
-            onChanged: (_) => setState(() {}),
-          ),
-          const SizedBox(height: 10),
-          Row(
-            children: [
-              Text('Makes', style: tt.bodyMedium),
-              const SizedBox(width: 10),
-              IconButton.filledTonal(
-                onPressed: () => setState(
-                  () => _servings.text = _g(math.max(1, servings - 1)),
-                ),
-                icon: const Icon(Icons.remove),
-              ),
-              SizedBox(
-                width: 70,
-                child: TextField(
-                  controller: _servings,
-                  textAlign: TextAlign.center,
-                  keyboardType: const TextInputType.numberWithOptions(
-                    decimal: true,
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                Text('Makes', style: tt.bodyMedium),
+                const SizedBox(width: 10),
+                IconButton.filledTonal(
+                  onPressed: () => setState(
+                    () => _servings.text = _g(math.max(1, servings - 1)),
                   ),
-                  style: numeral(22),
-                  onChanged: (_) => setState(() {}),
+                  icon: const Icon(Icons.remove),
+                ),
+                SizedBox(
+                  width: 70,
+                  child: TextField(
+                    controller: _servings,
+                    textAlign: TextAlign.center,
+                    keyboardType: const TextInputType.numberWithOptions(
+                      decimal: true,
+                    ),
+                    style: numeral(22),
+                    onChanged: (_) => setState(() {}),
+                  ),
+                ),
+                IconButton.filledTonal(
+                  onPressed: () =>
+                      setState(() => _servings.text = _g(servings + 1)),
+                  icon: const Icon(Icons.add),
+                ),
+                const SizedBox(width: 10),
+                Text('servings', style: tt.bodyMedium),
+              ],
+            ),
+            SectionTitle(
+              'Ingredients',
+              trailing: Text(
+                '${_g(_r.totalGrams)} g total',
+                style: tt.labelSmall,
+              ),
+            ),
+            for (var i = 0; i < _r.ingredients.length; i++)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 6),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            _r.ingredients[i].food.label,
+                            style: tt.bodyMedium,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          Text(
+                            '${_n(_r.ingredients[i].macros.kcal)} kcal, ${_g(_r.ingredients[i].macros.protein)} g protein',
+                            style: tt.labelSmall,
+                          ),
+                        ],
+                      ),
+                    ),
+                    SizedBox(
+                      width: 86,
+                      child: TextField(
+                        controller: _grams[i],
+                        keyboardType: const TextInputType.numberWithOptions(
+                          decimal: true,
+                        ),
+                        inputFormatters: [
+                          FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]')),
+                        ],
+                        decoration: InputDecoration(
+                          suffixText: _r.ingredients[i].food.unit,
+                        ),
+                        onChanged: (v) => setState(
+                          () => _r.ingredients[i].grams = _num(v) ?? 0,
+                        ),
+                      ),
+                    ),
+                    IconButton(
+                      tooltip: 'Remove',
+                      onPressed: () => setState(() {
+                        _r.ingredients.removeAt(i);
+                        _grams.removeAt(i).dispose();
+                      }),
+                      icon: const Icon(Icons.close, size: 20, color: C.dust),
+                    ),
+                  ],
                 ),
               ),
-              IconButton.filledTonal(
-                onPressed: () =>
-                    setState(() => _servings.text = _g(servings + 1)),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: OutlinedButton.icon(
+                onPressed: _addIngredient,
                 icon: const Icon(Icons.add),
+                label: const Text('Add ingredient'),
               ),
-              const SizedBox(width: 10),
-              Text('servings', style: tt.bodyMedium),
-            ],
-          ),
-          SectionTitle(
-            'Ingredients',
-            trailing: Text(
-              '${_g(_r.totalGrams)} g total',
-              style: tt.labelSmall,
             ),
-          ),
-          for (var i = 0; i < _r.ingredients.length; i++)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 6),
-              child: Row(
+            const SizedBox(height: 16),
+            Container(
+              decoration: BoxDecoration(
+                color: C.mat,
+                borderRadius: BorderRadius.circular(16),
+              ),
+              padding: const EdgeInsets.fromLTRB(14, 6, 14, 14),
+              child: Column(
                 children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          _r.ingredients[i].food.label,
-                          style: tt.bodyMedium,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                        Text(
-                          '${_n(_r.ingredients[i].macros.kcal)} kcal, ${_g(_r.ingredients[i].macros.protein)} g protein',
-                          style: tt.labelSmall,
-                        ),
-                      ],
-                    ),
-                  ),
-                  SizedBox(
-                    width: 86,
-                    child: TextField(
-                      controller: _grams[i],
-                      keyboardType: const TextInputType.numberWithOptions(
-                        decimal: true,
-                      ),
-                      inputFormatters: [
-                        FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]')),
-                      ],
-                      decoration: InputDecoration(
-                        suffixText: _r.ingredients[i].food.unit,
-                      ),
-                      onChanged: (v) => setState(
-                        () => _r.ingredients[i].grams = _num(v) ?? 0,
-                      ),
-                    ),
-                  ),
-                  IconButton(
-                    tooltip: 'Remove',
-                    onPressed: () => setState(() {
-                      _r.ingredients.removeAt(i);
-                      _grams.removeAt(i).dispose();
-                    }),
-                    icon: const Icon(Icons.close, size: 20, color: C.dust),
+                  macroRow('Whole recipe', total),
+                  const Divider(height: 18, color: C.steel),
+                  macroRow(
+                    'Per serving',
+                    per,
+                    extra: _r.totalGrams > 0
+                        ? '\n${_g(_r.totalGrams / _r.servings)} g raw weight'
+                        : null,
                   ),
                 ],
               ),
             ),
-          Align(
-            alignment: Alignment.centerLeft,
-            child: OutlinedButton.icon(
-              onPressed: _addIngredient,
-              icon: const Icon(Icons.add),
-              label: const Text('Add ingredient'),
-            ),
-          ),
-          const SizedBox(height: 16),
-          Container(
-            decoration: BoxDecoration(
-              color: C.mat,
-              borderRadius: BorderRadius.circular(16),
-            ),
-            padding: const EdgeInsets.fromLTRB(14, 6, 14, 14),
-            child: Column(
-              children: [
-                macroRow('Whole recipe', total),
-                const Divider(height: 18, color: C.steel),
-                macroRow(
-                  'Per serving',
-                  per,
-                  extra: _r.totalGrams > 0
-                      ? '\n${_g(_r.totalGrams / _r.servings)} g raw weight'
-                      : null,
-                ),
-              ],
-            ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

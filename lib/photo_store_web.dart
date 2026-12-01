@@ -13,12 +13,15 @@ class _IdbPhotoStore extends PhotoStore {
 
   @override
   Future<void> init() async {
-    _db = await idbFactoryBrowser.open('gym_tracker_photos', version: 1,
-        onUpgradeNeeded: (VersionChangeEvent e) {
-      if (!e.database.objectStoreNames.contains(_store)) {
-        e.database.createObjectStore(_store);
-      }
-    });
+    _db = await idbFactoryBrowser.open(
+      'gym_tracker_photos',
+      version: 1,
+      onUpgradeNeeded: (VersionChangeEvent e) {
+        if (!e.database.objectStoreNames.contains(_store)) {
+          e.database.createObjectStore(_store);
+        }
+      },
+    );
   }
 
   @override

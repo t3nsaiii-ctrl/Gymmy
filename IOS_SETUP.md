@@ -47,7 +47,7 @@ Use the web version in Safari (see HANDOVER.md §3). Rest, weigh-in and photo no
 
 ## iPhone Duo (foldable)
 
-Folded, Gymmy works like on any iPhone (upright only). Unfolded, it can rotate, and on the wide screen the Program page and workouts switch to two columns (the workout's notes and Finish button stay in view on the right). Content is kept clear of the side Dynamic Island. None of this has been tried on a real iPhone Duo yet; send a screenshot if anything looks off.
+Folded, Gymmy works like on any iPhone (upright only). Unfolded, it can rotate, and on the wide screen the Program page and workouts switch to two columns (the workout's notes and Finish button stay in view on the right). Content is kept clear of the side Dynamic Island / status column, while backgrounds and bars run underneath it so there's no dark strip. None of this has been tried on a real iPhone Duo yet; send a screenshot if anything looks off.
 
 ## Known iPhone differences
 

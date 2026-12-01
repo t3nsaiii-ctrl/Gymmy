@@ -17,7 +17,9 @@ class RestNotifier {
   bool _asked = false;
 
   bool get supported =>
-      !kIsWeb && (defaultTargetPlatform == TargetPlatform.android || defaultTargetPlatform == TargetPlatform.iOS);
+      !kIsWeb &&
+      (defaultTargetPlatform == TargetPlatform.android ||
+          defaultTargetPlatform == TargetPlatform.iOS);
 
   Future<void> init() async {
     if (!supported || _ready) return;
@@ -45,10 +47,14 @@ class RestNotifier {
     _asked = true;
     try {
       await _plugin
-          .resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>()
+          .resolvePlatformSpecificImplementation<
+            AndroidFlutterLocalNotificationsPlugin
+          >()
           ?.requestNotificationsPermission();
       await _plugin
-          .resolvePlatformSpecificImplementation<IOSFlutterLocalNotificationsPlugin>()
+          .resolvePlatformSpecificImplementation<
+            IOSFlutterLocalNotificationsPlugin
+          >()
           ?.requestPermissions(alert: true, sound: true);
     } catch (_) {}
   }
@@ -74,7 +80,10 @@ class RestNotifier {
             enableVibration: true,
             playSound: true,
           ),
-          iOS: DarwinNotificationDetails(presentAlert: true, presentSound: true),
+          iOS: DarwinNotificationDetails(
+            presentAlert: true,
+            presentSound: true,
+          ),
         ),
         androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
       );
@@ -91,7 +100,12 @@ class RestNotifier {
     priority: Priority.high,
   );
 
-  Future<void> _scheduleAt(int id, DateTime when, String title, String body) async {
+  Future<void> _scheduleAt(
+    int id,
+    DateTime when,
+    String title,
+    String body,
+  ) async {
     if (!_ready || !when.isAfter(DateTime.now())) return;
     try {
       await _plugin.zonedSchedule(
@@ -101,7 +115,10 @@ class RestNotifier {
         scheduledDate: tz.TZDateTime.from(when, tz.UTC),
         notificationDetails: const NotificationDetails(
           android: _remindersChannel,
-          iOS: DarwinNotificationDetails(presentAlert: true, presentSound: true),
+          iOS: DarwinNotificationDetails(
+            presentAlert: true,
+            presentSound: true,
+          ),
         ),
         androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
       );
@@ -113,7 +130,11 @@ class RestNotifier {
   /// Morning weigh-in reminders for the next 7 days at [minutes] past midnight.
   /// Today is skipped if already logged (or the time has passed). Re-run whenever
   /// a weight is logged, the setting changes or the app opens, so the week rolls forward.
-  Future<void> syncWeighIns({required bool enabled, required int minutes, required bool loggedToday}) async {
+  Future<void> syncWeighIns({
+    required bool enabled,
+    required int minutes,
+    required bool loggedToday,
+  }) async {
     if (!_ready) return;
     for (var i = 0; i < 7; i++) {
       try {
@@ -127,8 +148,12 @@ class RestNotifier {
       final day = DateTime(now.year, now.month, now.day).add(Duration(days: d));
       final when = day.add(Duration(minutes: minutes));
       if (d == 0 && (loggedToday || !when.isAfter(now))) continue;
-      await _scheduleAt(2000 + slot, when, 'Morning weigh-in ⚖️',
-          'Weigh yourself before eating or drinking, then log it in Gymmy.');
+      await _scheduleAt(
+        2000 + slot,
+        when,
+        'Morning weigh-in ⚖️',
+        'Weigh yourself before eating or drinking, then log it in Gymmy.',
+      );
       slot++;
     }
   }
@@ -140,8 +165,12 @@ class RestNotifier {
     try {
       await _plugin.cancel(id: _photoId);
     } catch (_) {}
-    await _scheduleAt(_photoId, when, 'Progress photo check-in 📸',
-        '$label starts today. Take your front, side and back photos before training.');
+    await _scheduleAt(
+      _photoId,
+      when,
+      'Progress photo check-in 📸',
+      '$label starts today. Take your front, side and back photos before training.',
+    );
   }
 
   Future<void> cancelPhotoReminder() async {

@@ -8,11 +8,13 @@ import 'package:material_ui/material_ui.dart';
 import 'body_overlay.dart';
 import 'photos_page.dart' show PoseImage;
 import 'store.dart';
+import 'theme.dart';
 
 const poseTips = {
   'front': 'Face the camera, arms slightly away from your body. Line up head, shoulders and hips with the guide.',
   'side': 'Turn 90° (same side every time). Stretch your arms straight out in front at shoulder height.',
-  'back': 'Face away from the camera. Same stance and distance as the front photo.',
+  'back':
+      'Face away from the camera. Same stance and distance as the front photo.',
 };
 
 /// Guided 3-photo check-in: front → side → back, with a body-frame overlay,
@@ -51,8 +53,10 @@ class _CapturePageState extends State<CapturePage> {
         setState(() => _error = 'No camera found');
         return;
       }
-      final back = _cams.firstWhere((c) => c.lensDirection == CameraLensDirection.back,
-          orElse: () => _cams.first);
+      final back = _cams.firstWhere(
+        (c) => c.lensDirection == CameraLensDirection.back,
+        orElse: () => _cams.first,
+      );
       await _open(back);
     } on CameraException catch (e) {
       setState(() => _error = 'Camera unavailable: ${e.description ?? e.code}');
@@ -81,8 +85,10 @@ class _CapturePageState extends State<CapturePage> {
   void _switchCamera() {
     if (_cams.length < 2 || _ctl == null) return;
     final cur = _ctl!.description;
-    final next = _cams.firstWhere((c) => c.lensDirection != cur.lensDirection,
-        orElse: () => cur);
+    final next = _cams.firstWhere(
+      (c) => c.lensDirection != cur.lensDirection,
+      orElse: () => cur,
+    );
     _open(next);
   }
 
@@ -138,13 +144,17 @@ class _CapturePageState extends State<CapturePage> {
   @override
   Widget build(BuildContext context) {
     final front = _ctl?.description.lensDirection == CameraLensDirection.front;
-    final ghost = _ghost ? widget.store.latestWith(_pose, excludingId: _id) : null;
+    final ghost = _ghost
+        ? widget.store.latestWith(_pose, excludingId: _id)
+        : null;
     return Scaffold(
       backgroundColor: Colors.black,
       appBar: AppBar(
         backgroundColor: Colors.black,
         foregroundColor: Colors.white,
-        title: Text('${_step + 1}/3 · ${_pose[0].toUpperCase()}${_pose.substring(1)}'),
+        title: Text(
+          '${_step + 1}/3 · ${_pose[0].toUpperCase()}${_pose.substring(1)}',
+        ),
         actions: [
           IconButton(
             tooltip: 'Show last photo as ghost',
@@ -158,56 +168,72 @@ class _CapturePageState extends State<CapturePage> {
           ),
         ],
       ),
-      body: _error != null
-          ? Center(
-              child: Text(_error!, style: const TextStyle(color: Colors.white)))
-          : _review != null
-              ? _reviewView()
-              : Column(
-                  children: [
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-                      child: Text(poseTips[_pose]!,
-                          textAlign: TextAlign.center,
-                          style: const TextStyle(color: Colors.white70)),
+      body: SideSafe(
+        child: _error != null
+            ? Center(
+                child: Text(
+                  _error!,
+                  style: const TextStyle(color: Colors.white),
+                ),
+              )
+            : _review != null
+            ? _reviewView()
+            : Column(
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                    child: Text(
+                      poseTips[_pose]!,
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(color: Colors.white70),
                     ),
-                    Expanded(
-                      child: _ctl == null
-                          ? const Center(child: CircularProgressIndicator())
-                          : Center(
-                              child: AspectRatio(
-                                aspectRatio: 1 / _ctl!.value.aspectRatio,
-                                child: Stack(
-                                  fit: StackFit.expand,
-                                  children: [
-                                    CameraPreview(_ctl!),
-                                    if (ghost != null)
-                                      Opacity(
-                                        opacity: 0.3,
-                                        child: Transform.flip(
-                                          flipX: front,
-                                          child: PoseImage(
-                                              store: widget.store, id: ghost.id, pose: _pose),
+                  ),
+                  Expanded(
+                    child: _ctl == null
+                        ? const Center(child: CircularProgressIndicator())
+                        : Center(
+                            child: AspectRatio(
+                              aspectRatio: 1 / _ctl!.value.aspectRatio,
+                              child: Stack(
+                                fit: StackFit.expand,
+                                children: [
+                                  CameraPreview(_ctl!),
+                                  if (ghost != null)
+                                    Opacity(
+                                      opacity: 0.3,
+                                      child: Transform.flip(
+                                        flipX: front,
+                                        child: PoseImage(
+                                          store: widget.store,
+                                          id: ghost.id,
+                                          pose: _pose,
                                         ),
                                       ),
-                                    CustomPaint(painter: BodyOverlayPainter(_pose)),
-                                    if (_countdown != null)
-                                      Center(
-                                        child: Text('$_countdown',
-                                            style: const TextStyle(
-                                                fontSize: 120,
-                                                color: Colors.white,
-                                                fontWeight: FontWeight.bold,
-                                                shadows: [Shadow(blurRadius: 12)])),
+                                    ),
+                                  CustomPaint(
+                                    painter: BodyOverlayPainter(_pose),
+                                  ),
+                                  if (_countdown != null)
+                                    Center(
+                                      child: Text(
+                                        '$_countdown',
+                                        style: const TextStyle(
+                                          fontSize: 120,
+                                          color: Colors.white,
+                                          fontWeight: FontWeight.bold,
+                                          shadows: [Shadow(blurRadius: 12)],
+                                        ),
                                       ),
-                                  ],
-                                ),
+                                    ),
+                                ],
                               ),
                             ),
-                    ),
-                    _controls(),
-                  ],
-                ),
+                          ),
+                  ),
+                  _controls(),
+                ],
+              ),
+      ),
     );
   }
 
@@ -268,7 +294,9 @@ class _CapturePageState extends State<CapturePage> {
               children: [
                 Expanded(
                   child: OutlinedButton.icon(
-                    style: OutlinedButton.styleFrom(foregroundColor: Colors.white),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: Colors.white,
+                    ),
                     onPressed: _retake,
                     icon: const Icon(Icons.refresh),
                     label: const Text('Retake'),
@@ -279,9 +307,11 @@ class _CapturePageState extends State<CapturePage> {
                   child: FilledButton.icon(
                     onPressed: _keep,
                     icon: const Icon(Icons.check),
-                    label: Text(_step < poses.length - 1
-                        ? 'Next: ${poses[_step + 1]}'
-                        : 'Finish'),
+                    label: Text(
+                      _step < poses.length - 1
+                          ? 'Next: ${poses[_step + 1]}'
+                          : 'Finish',
+                    ),
                   ),
                 ),
               ],

@@ -60,8 +60,14 @@ class Food {
     }
     if (servingG != null) return servingG;
     // Skip tiny bits (a segment, a bite-size piece) unless that's all there is.
-    final real = portions.where((p) => !RegExp(r'segment|bite-size|teaspoon|crumb').hasMatch(p.$1)).toList();
-    return real.isNotEmpty ? real.first.$2 : (portions.isEmpty ? null : portions.first.$2);
+    final real = portions
+        .where(
+          (p) => !RegExp(r'segment|bite-size|teaspoon|crumb').hasMatch(p.$1),
+        )
+        .toList();
+    return real.isNotEmpty
+        ? real.first.$2
+        : (portions.isEmpty ? null : portions.first.$2);
   }
 
   Macros forGrams(double g) => per100 * (g / 100);

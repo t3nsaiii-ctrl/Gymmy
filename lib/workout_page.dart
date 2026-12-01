@@ -43,7 +43,9 @@ class _WorkoutPageState extends State<WorkoutPage> {
 
   Future<void> _addSet(int i) async {
     final ex = store.workoutFor(_key)[i];
-    final prefill = ex.sets.isNotEmpty ? ex.sets.last : store.lastSetFor(ex.name);
+    final prefill = ex.sets.isNotEmpty
+        ? ex.sets.last
+        : store.lastSetFor(ex.name);
     final s = await showDialog<SetEntry>(
       context: context,
       builder: (_) => _SetDialog(exercise: ex.name, prefill: prefill),
@@ -67,22 +69,33 @@ class _WorkoutPageState extends State<WorkoutPage> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('Free log', style: tt.labelMedium?.copyWith(color: C.dust)),
-                  Text(_isToday ? 'Today' : DateFormat('EEE d MMM').format(_day), style: numeral(32)),
+                  Text(
+                    'Free log',
+                    style: tt.labelMedium?.copyWith(color: C.dust),
+                  ),
+                  Text(
+                    _isToday ? 'Today' : DateFormat('EEE d MMM').format(_day),
+                    style: numeral(32),
+                  ),
                 ],
               ),
             ),
             actions: [
               IconButton(
-                  tooltip: 'Previous day',
-                  onPressed: () => _shift(-1),
-                  icon: const Icon(Icons.chevron_left)),
+                tooltip: 'Previous day',
+                onPressed: () => _shift(-1),
+                icon: const Icon(Icons.chevron_left),
+              ),
               IconButton(
-                  tooltip: 'Pick a date', onPressed: _pickDay, icon: const Icon(Icons.calendar_today, size: 20)),
+                tooltip: 'Pick a date',
+                onPressed: _pickDay,
+                icon: const Icon(Icons.calendar_today, size: 20),
+              ),
               IconButton(
-                  tooltip: 'Next day',
-                  onPressed: _isToday ? null : () => _shift(1),
-                  icon: const Icon(Icons.chevron_right)),
+                tooltip: 'Next day',
+                onPressed: _isToday ? null : () => _shift(1),
+                icon: const Icon(Icons.chevron_right),
+              ),
             ],
           ),
           floatingActionButton: FloatingActionButton.extended(
@@ -99,15 +112,23 @@ class _WorkoutPageState extends State<WorkoutPage> {
               if (list.isEmpty)
                 Padding(
                   padding: const EdgeInsets.fromLTRB(32, 40, 32, 0),
-                  child: Column(children: [
-                    const Icon(Icons.fitness_center, size: 40, color: C.rim),
-                    const SizedBox(height: 12),
-                    Text('Nothing logged ${_isToday ? 'today' : 'on this day'}',
-                        style: tt.titleMedium, textAlign: TextAlign.center),
-                    const SizedBox(height: 4),
-                    Text('Add an exercise, log each set, then tap the timer to rest.',
-                        style: tt.bodySmall, textAlign: TextAlign.center),
-                  ]),
+                  child: Column(
+                    children: [
+                      const Icon(Icons.fitness_center, size: 40, color: C.rim),
+                      const SizedBox(height: 12),
+                      Text(
+                        'Nothing logged ${_isToday ? 'today' : 'on this day'}',
+                        style: tt.titleMedium,
+                        textAlign: TextAlign.center,
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        'Add an exercise, log each set, then tap the timer to rest.',
+                        style: tt.bodySmall,
+                        textAlign: TextAlign.center,
+                      ),
+                    ],
+                  ),
                 ),
               for (var i = 0; i < list.length; i++) _exerciseCard(list[i], i),
               Padding(
@@ -144,7 +165,12 @@ class _WorkoutPageState extends State<WorkoutPage> {
         children: [
           Row(
             children: [
-              Expanded(child: Text(ex.name, style: tt.titleMedium?.copyWith(fontSize: 17))),
+              Expanded(
+                child: Text(
+                  ex.name,
+                  style: tt.titleMedium?.copyWith(fontSize: 17),
+                ),
+              ),
               if (ex.sets.isNotEmpty)
                 Text('${fmtKg(volume)} kg total', style: tt.labelSmall),
               PopupMenuButton<String>(
@@ -168,13 +194,26 @@ class _WorkoutPageState extends State<WorkoutPage> {
                 child: Row(
                   children: [
                     SizedBox(
-                        width: 30,
-                        child: Text('${s + 1}', style: numeral(20, color: C.dust, w: FontWeight.w600))),
+                      width: 30,
+                      child: Text(
+                        '${s + 1}',
+                        style: numeral(20, color: C.dust, w: FontWeight.w600),
+                      ),
+                    ),
                     Text(fmtKg(ex.sets[s].kg), style: numeral(24)),
-                    Text(' kg', style: numeral(16, color: C.dust, w: FontWeight.w500)),
-                    Text('  ×  ', style: numeral(18, color: C.dust, w: FontWeight.w500)),
+                    Text(
+                      ' kg',
+                      style: numeral(16, color: C.dust, w: FontWeight.w500),
+                    ),
+                    Text(
+                      '  ×  ',
+                      style: numeral(18, color: C.dust, w: FontWeight.w500),
+                    ),
                     Text('${ex.sets[s].reps}', style: numeral(24)),
-                    Text(' reps', style: numeral(16, color: C.dust, w: FontWeight.w500)),
+                    Text(
+                      ' reps',
+                      style: numeral(16, color: C.dust, w: FontWeight.w500),
+                    ),
                   ],
                 ),
               ),
@@ -189,7 +228,9 @@ class _WorkoutPageState extends State<WorkoutPage> {
               ),
               const SizedBox(width: 12),
               if (ex.sets.isNotEmpty)
-                Flexible(child: Text('Hold a set to delete it', style: tt.labelSmall)),
+                Flexible(
+                  child: Text('Hold a set to delete it', style: tt.labelSmall),
+                ),
             ],
           ),
         ],
@@ -208,16 +249,27 @@ class _ExerciseDialog extends StatefulWidget {
 class _ExerciseDialogState extends State<_ExerciseDialog> {
   final _c = TextEditingController();
   static const _defaults = [
-    'Bench Press', 'Squat', 'Deadlift', 'Overhead Press', 'Barbell Row',
-    'Pull-up', 'Lat Pulldown', 'Incline DB Press', 'Leg Press',
-    'Romanian Deadlift', 'Bicep Curl', 'Tricep Pushdown', 'Lateral Raise',
+    'Bench Press',
+    'Squat',
+    'Deadlift',
+    'Overhead Press',
+    'Barbell Row',
+    'Pull-up',
+    'Lat Pulldown',
+    'Incline DB Press',
+    'Leg Press',
+    'Romanian Deadlift',
+    'Bicep Curl',
+    'Tricep Pushdown',
+    'Lateral Raise',
   ];
 
   @override
   Widget build(BuildContext context) {
-    final options = {...widget.known, ..._defaults}
-        .where((n) => n.toLowerCase().contains(_c.text.toLowerCase()))
-        .toList();
+    final options = {
+      ...widget.known,
+      ..._defaults,
+    }.where((n) => n.toLowerCase().contains(_c.text.toLowerCase())).toList();
     return AlertDialog(
       title: const Text('Add exercise'),
       content: SizedBox(
@@ -253,10 +305,13 @@ class _ExerciseDialogState extends State<_ExerciseDialog> {
       ),
       actions: [
         TextButton(
-            onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Cancel'),
+        ),
         FilledButton(
-            onPressed: () => Navigator.pop(context, _c.text),
-            child: const Text('Add')),
+          onPressed: () => Navigator.pop(context, _c.text),
+          child: const Text('Add'),
+        ),
       ],
     );
   }
@@ -274,21 +329,38 @@ class _SetDialogState extends State<_SetDialog> {
   late double kg = widget.prefill?.kg ?? 20;
   late int reps = widget.prefill?.reps ?? 8;
 
-  Widget _stepper(String label, String value, VoidCallback minus, VoidCallback plus) {
+  Widget _stepper(
+    String label,
+    String value,
+    VoidCallback minus,
+    VoidCallback plus,
+  ) {
     return Column(
       children: [
-        Text(label, style: Theme.of(context).textTheme.labelMedium?.copyWith(color: C.dust)),
+        Text(
+          label,
+          style: Theme.of(context).textTheme.labelMedium
+              ?.copyWith(color: C.dust),
+        ),
         Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            IconButton.filledTonal(onPressed: minus, icon: const Icon(Icons.remove)),
+            IconButton.filledTonal(
+              onPressed: minus,
+              icon: const Icon(Icons.remove),
+            ),
             SizedBox(
               width: 90,
-              child: Text(value,
-                  textAlign: TextAlign.center,
-                  style: numeral(34)),
+              child: Text(
+                value,
+                textAlign: TextAlign.center,
+                style: numeral(34),
+              ),
             ),
-            IconButton.filledTonal(onPressed: plus, icon: const Icon(Icons.add)),
+            IconButton.filledTonal(
+              onPressed: plus,
+              icon: const Icon(Icons.add),
+            ),
           ],
         ),
       ],
@@ -302,21 +374,30 @@ class _SetDialogState extends State<_SetDialog> {
       content: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          _stepper('Weight (kg)', fmtKg(kg),
-              () => setState(() => kg = (kg - 2.5).clamp(0, 999)),
-              () => setState(() => kg += 2.5)),
+          _stepper(
+            'Weight (kg)',
+            fmtKg(kg),
+            () => setState(() => kg = (kg - 2.5).clamp(0, 999)),
+            () => setState(() => kg += 2.5),
+          ),
           const SizedBox(height: 16),
-          _stepper('Reps', '$reps',
-              () => setState(() => reps = (reps - 1).clamp(0, 999)),
-              () => setState(() => reps += 1)),
+          _stepper(
+            'Reps',
+            '$reps',
+            () => setState(() => reps = (reps - 1).clamp(0, 999)),
+            () => setState(() => reps += 1),
+          ),
         ],
       ),
       actions: [
         TextButton(
-            onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Cancel'),
+        ),
         FilledButton(
-            onPressed: () => Navigator.pop(context, SetEntry(kg, reps)),
-            child: const Text('Save set')),
+          onPressed: () => Navigator.pop(context, SetEntry(kg, reps)),
+          child: const Text('Save set'),
+        ),
       ],
     );
   }

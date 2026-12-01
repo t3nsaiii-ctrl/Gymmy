@@ -26,7 +26,8 @@ class _FilePhotoStore extends PhotoStore {
       final id = d.path.split(Platform.pathSeparator).last;
       for (final f in d.listSync().whereType<File>()) {
         final name = f.path.split(Platform.pathSeparator).last;
-        if (name.endsWith('.jpg')) items.add((id, name.substring(0, name.length - 4)));
+        if (name.endsWith('.jpg'))
+          items.add((id, name.substring(0, name.length - 4)));
       }
     }
     return PhotoStore.group(items);

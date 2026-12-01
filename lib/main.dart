@@ -15,11 +15,13 @@ import 'workout_page.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  SystemChrome.setSystemUIOverlayStyle(const SystemUiOverlayStyle(
-    statusBarColor: Colors.transparent,
-    statusBarIconBrightness: Brightness.light,
-    systemNavigationBarColor: C.mat,
-  ));
+  SystemChrome.setSystemUIOverlayStyle(
+    const SystemUiOverlayStyle(
+      statusBarColor: Colors.transparent,
+      statusBarIconBrightness: Brightness.light,
+      systemNavigationBarColor: C.mat,
+    ),
+  );
   final store = AppStore();
   await store.load();
   await RestNotifier.instance.init();
@@ -42,18 +44,17 @@ class GymApp extends StatelessWidget {
       theme: buildTheme(),
       // Wide screens (unfolded iPhone Duo, tablets) get two-column layouts, so use the
       // full width there; in between (e.g. split view, web) keep a phone-sized column.
-      // The side SafeArea keeps content clear of a side Dynamic Island or camera.
+      // Pages keep content clear of a side camera column themselves (SideSafe, the
+      // shell's SafeArea), so backgrounds and bars can run under it.
       builder: (context, child) => ColoredBox(
-        color: const Color(0xFF101215),
-        child: SafeArea(
-          top: false,
-          bottom: false,
-          child: LayoutBuilder(
-            builder: (context, box) => Center(
-              child: ConstrainedBox(
-                constraints: BoxConstraints(maxWidth: box.maxWidth >= kWideLayout ? double.infinity : 640),
-                child: KeyboardDone(child: child!),
+        color: C.floor,
+        child: LayoutBuilder(
+          builder: (context, box) => Center(
+            child: ConstrainedBox(
+              constraints: BoxConstraints(
+                maxWidth: box.maxWidth >= kWideLayout ? double.infinity : 640,
               ),
+              child: KeyboardDone(child: child!),
             ),
           ),
         ),
@@ -93,7 +94,9 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     final big = size.shortestSide >= 600;
     if (big == _big) return;
     _big = big;
-    SystemChrome.setPreferredOrientations(big ? DeviceOrientation.values : [DeviceOrientation.portraitUp]);
+    SystemChrome.setPreferredOrientations(
+      big ? DeviceOrientation.values : [DeviceOrientation.portraitUp],
+    );
   }
 
   @override
@@ -112,14 +115,26 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     super.dispose();
   }
 
-  NavigationDestination _dest(IconData off, IconData on, String label, Color c) =>
-      NavigationDestination(icon: Icon(off, color: C.dust), selectedIcon: Icon(on, color: c), label: label);
+  NavigationDestination _dest(
+    IconData off,
+    IconData on,
+    String label,
+    Color c,
+  ) => NavigationDestination(
+    icon: Icon(off, color: C.dust),
+    selectedIcon: Icon(on, color: c),
+    label: label,
+  );
 
   @override
   Widget build(BuildContext context) {
     final pages = [
       ProgramPage(
-          store: widget.store, progs: widget.prog, timer: _timer, goToTab: (i) => setState(() => _tab = i)),
+        store: widget.store,
+        progs: widget.prog,
+        timer: _timer,
+        goToTab: (i) => setState(() => _tab = i),
+      ),
       // These tabs are single-column: on a wide screen keep them at a readable width.
       _Readable(WorkoutPage(store: widget.store, timer: _timer)),
       _Readable(WeightPage(store: widget.store)),
@@ -129,25 +144,55 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     return Scaffold(
       body: SafeArea(
         bottom: false,
+        left: false,
+        right:
+            false, // sides: the rest bar runs edge to edge, the tabs stay clear
         child: Column(
           children: [
             // Rest keeps counting after leaving a workout; show it on every tab
             // (the Free log tab has its own timer card).
             if (_tab != 1) MiniRestBar(timer: _timer, showIdle: false),
-            Expanded(child: IndexedStack(index: _tab, children: pages)),
+            Expanded(
+              child: SideSafe(
+                child: IndexedStack(index: _tab, children: pages),
+              ),
+            ),
           ],
         ),
       ),
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: _tab,
-        onDestinationSelected: (i) => setState(() => _tab = i),
-        destinations: [
-          _dest(Icons.event_note_outlined, Icons.event_note, 'Program', C.red),
-          _dest(Icons.fitness_center_outlined, Icons.fitness_center, 'Free log', C.blue),
-          _dest(Icons.monitor_weight_outlined, Icons.monitor_weight, 'Weight', C.yellow),
-          _dest(Icons.restaurant_outlined, Icons.restaurant, 'Food', C.chalk),
-          _dest(Icons.photo_camera_outlined, Icons.photo_camera, 'Photos', C.green),
-        ],
+      // Ends before a side camera/status column (iPhone Duo front screen).
+      bottomNavigationBar: SideSafe(
+        child: NavigationBar(
+          selectedIndex: _tab,
+          onDestinationSelected: (i) => setState(() => _tab = i),
+          destinations: [
+            _dest(
+              Icons.event_note_outlined,
+              Icons.event_note,
+              'Program',
+              C.red,
+            ),
+            _dest(
+              Icons.fitness_center_outlined,
+              Icons.fitness_center,
+              'Free log',
+              C.blue,
+            ),
+            _dest(
+              Icons.monitor_weight_outlined,
+              Icons.monitor_weight,
+              'Weight',
+              C.yellow,
+            ),
+            _dest(Icons.restaurant_outlined, Icons.restaurant, 'Food', C.chalk),
+            _dest(
+              Icons.photo_camera_outlined,
+              Icons.photo_camera,
+              'Photos',
+              C.green,
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -159,6 +204,9 @@ class _Readable extends StatelessWidget {
   const _Readable(this.child);
   @override
   Widget build(BuildContext context) => Center(
-        child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 640), child: child),
-      );
+    child: ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 640),
+      child: child,
+    ),
+  );
 }

@@ -67,6 +67,7 @@ class ProgramPage extends StatelessWidget {
   void _pickProgram(BuildContext context) {
     final tt = Theme.of(context).textTheme;
     showModalBottomSheet(
+      useSafeArea: true,
       context: context,
       showDragHandle: true,
       builder: (ctx) => SafeArea(
@@ -1365,6 +1366,7 @@ void showGuide(BuildContext context, [ProgramMeta? meta]) {
     ),
   );
   showModalBottomSheet(
+    useSafeArea: true,
     context: context,
     isScrollControlled: true,
     showDragHandle: true,
@@ -1478,135 +1480,145 @@ class ProgramDayPage extends StatelessWidget {
         children: [
           MiniRestBar(timer: timer),
           Expanded(
-            child: ListenableBuilder(
-              listenable: prog,
-              builder: (context, _) {
-                final done = prog.isDone(day);
-                final exercises = <Widget>[
-                  for (var g = 0; g < day.groups.length; g++) ...[
-                    _GroupHeader(group: day.groups[g]),
-                    if (ProgramStore.isSupersetGroup(day.groups[g]))
-                      _SupersetCard(
-                        key: ValueKey('ss-${day.key}-$g'),
-                        prog: prog,
-                        day: day,
-                        g: g,
-                        members: [
-                          for (
-                            var e = 0;
-                            e < day.groups[g].exercises.length;
-                            e++
-                          )
-                            (e, false),
-                        ],
-                        timer: timer,
-                        color: C.group(day.groups[g].name),
-                      )
-                    else
-                      for (var e = 0; e < day.groups[g].exercises.length; e++)
-                        if (prog.partnerAt(day, g, e) != null)
-                          _SupersetCard(
-                            key: ValueKey('ss-${day.key}-$g-$e'),
-                            prog: prog,
-                            day: day,
-                            g: g,
-                            members: [(e, false), (e, true)],
-                            timer: timer,
-                            color: C.group(day.groups[g].name),
-                            added: true,
-                          )
-                        else
-                          _ExerciseCard(
-                            prog: prog,
-                            day: day,
-                            g: g,
-                            e: e,
-                            timer: timer,
-                            color: C.group(day.groups[g].name),
-                            canSuperset: !_compactGroup(day.groups[g].name),
-                          ),
-                  ],
-                ];
-                final footer = <Widget>[
-                  FeelAndNotes(
-                    key: ValueKey('notes-${day.key}'),
-                    feel: prog.logs[day.key]?.feel,
-                    note: prog.logs[day.key]?.note ?? '',
-                    onFeel: (f) => prog.setFeel(day, f),
-                    onNote: (n) => prog.setNote(day, n),
-                  ),
-                  const SizedBox(height: 20),
-                  done
-                      ? OutlinedButton.icon(
-                          onPressed: () => prog.setCompleted(day, null),
-                          icon: const Icon(Icons.check_circle, color: C.green),
-                          label: Text(
-                            'Finished ${DateFormat('EEE d MMM').format(parseDay(prog.logs[day.key]!.completed!))}'
-                            '${prog.logs[day.key]!.duration == null ? '' : ' in ${fmtDuration(prog.logs[day.key]!.duration!)}'}'
-                            '. Tap to undo',
-                          ),
+            child: SideSafe(
+              child: ListenableBuilder(
+                listenable: prog,
+                builder: (context, _) {
+                  final done = prog.isDone(day);
+                  final exercises = <Widget>[
+                    for (var g = 0; g < day.groups.length; g++) ...[
+                      _GroupHeader(group: day.groups[g]),
+                      if (ProgramStore.isSupersetGroup(day.groups[g]))
+                        _SupersetCard(
+                          key: ValueKey('ss-${day.key}-$g'),
+                          prog: prog,
+                          day: day,
+                          g: g,
+                          members: [
+                            for (
+                              var e = 0;
+                              e < day.groups[g].exercises.length;
+                              e++
+                            )
+                              (e, false),
+                          ],
+                          timer: timer,
+                          color: C.group(day.groups[g].name),
                         )
-                      : FilledButton.icon(
-                          style: FilledButton.styleFrom(
-                            minimumSize: const Size.fromHeight(56),
-                          ),
-                          onPressed: () {
-                            prog.setCompleted(day, dayKey(DateTime.now()));
-                            final secs = prog.logs[day.key]?.duration;
-                            if (secs != null) {
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                SnackBar(
-                                  content: Text(
-                                    '${day.name} done in ${fmtDuration(secs)}',
+                      else
+                        for (var e = 0; e < day.groups[g].exercises.length; e++)
+                          if (prog.partnerAt(day, g, e) != null)
+                            _SupersetCard(
+                              key: ValueKey('ss-${day.key}-$g-$e'),
+                              prog: prog,
+                              day: day,
+                              g: g,
+                              members: [(e, false), (e, true)],
+                              timer: timer,
+                              color: C.group(day.groups[g].name),
+                              added: true,
+                            )
+                          else
+                            _ExerciseCard(
+                              prog: prog,
+                              day: day,
+                              g: g,
+                              e: e,
+                              timer: timer,
+                              color: C.group(day.groups[g].name),
+                              canSuperset: !_compactGroup(day.groups[g].name),
+                            ),
+                    ],
+                  ];
+                  final footer = <Widget>[
+                    FeelAndNotes(
+                      key: ValueKey('notes-${day.key}'),
+                      feel: prog.logs[day.key]?.feel,
+                      note: prog.logs[day.key]?.note ?? '',
+                      onFeel: (f) => prog.setFeel(day, f),
+                      onNote: (n) => prog.setNote(day, n),
+                    ),
+                    const SizedBox(height: 20),
+                    done
+                        ? OutlinedButton.icon(
+                            onPressed: () => prog.setCompleted(day, null),
+                            icon: const Icon(
+                              Icons.check_circle,
+                              color: C.green,
+                            ),
+                            label: Text(
+                              'Finished ${DateFormat('EEE d MMM').format(parseDay(prog.logs[day.key]!.completed!))}'
+                              '${prog.logs[day.key]!.duration == null ? '' : ' in ${fmtDuration(prog.logs[day.key]!.duration!)}'}'
+                              '. Tap to undo',
+                            ),
+                          )
+                        : FilledButton.icon(
+                            style: FilledButton.styleFrom(
+                              minimumSize: const Size.fromHeight(56),
+                            ),
+                            onPressed: () {
+                              prog.setCompleted(day, dayKey(DateTime.now()));
+                              final secs = prog.logs[day.key]?.duration;
+                              if (secs != null) {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(
+                                    content: Text(
+                                      '${day.name} done in ${fmtDuration(secs)}',
+                                    ),
+                                    duration: const Duration(seconds: 4),
                                   ),
-                                  duration: const Duration(seconds: 4),
-                                ),
-                              );
-                            }
-                            _maybeRemindPhotos();
-                            HapticFeedback.mediumImpact();
-                            timer.stop();
-                            Navigator.pop(context);
-                          },
-                          icon: const Icon(Icons.flag),
-                          label: const Text('Finish workout'),
-                        ),
-                ];
-                return LayoutBuilder(
-                  builder: (context, box) {
-                    if (box.maxWidth < kWideLayout) {
-                      return ListView(
-                        padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+                                );
+                              }
+                              _maybeRemindPhotos();
+                              HapticFeedback.mediumImpact();
+                              timer.stop();
+                              Navigator.pop(context);
+                            },
+                            icon: const Icon(Icons.flag),
+                            label: const Text('Finish workout'),
+                          ),
+                  ];
+                  return LayoutBuilder(
+                    builder: (context, box) {
+                      if (box.maxWidth < kWideLayout) {
+                        return ListView(
+                          padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+                          children: [
+                            ...exercises,
+                            const SizedBox(height: 24),
+                            ...footer,
+                          ],
+                        );
+                      }
+                      // Wide screen: exercises on the left; how it felt, notes and Finish
+                      // stay in view on the right.
+                      return Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          ...exercises,
-                          const SizedBox(height: 24),
-                          ...footer,
+                          Expanded(
+                            child: ListView(
+                              padding: const EdgeInsets.fromLTRB(20, 8, 12, 32),
+                              children: exercises,
+                            ),
+                          ),
+                          SizedBox(
+                            width: math.min(380, box.maxWidth * 0.4),
+                            child: ListView(
+                              padding: const EdgeInsets.fromLTRB(
+                                12,
+                                24,
+                                20,
+                                32,
+                              ),
+                              children: footer,
+                            ),
+                          ),
                         ],
                       );
-                    }
-                    // Wide screen: exercises on the left; how it felt, notes and Finish
-                    // stay in view on the right.
-                    return Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Expanded(
-                          child: ListView(
-                            padding: const EdgeInsets.fromLTRB(20, 8, 12, 32),
-                            children: exercises,
-                          ),
-                        ),
-                        SizedBox(
-                          width: math.min(380, box.maxWidth * 0.4),
-                          child: ListView(
-                            padding: const EdgeInsets.fromLTRB(12, 24, 20, 32),
-                            children: footer,
-                          ),
-                        ),
-                      ],
-                    );
-                  },
-                );
-              },
+                    },
+                  );
+                },
+              ),
             ),
           ),
         ],
@@ -1766,35 +1778,40 @@ class MiniRestBar extends StatelessWidget {
                     child: Container(color: C.red.withValues(alpha: 0.55)),
                   ),
                 ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(18, 12, 10, 12),
-                  child: Row(
-                    children: [
-                      const Icon(Icons.timer, color: Colors.white, size: 26),
-                      const SizedBox(width: 10),
-                      Column(
-                        mainAxisSize: MainAxisSize.min,
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const Text(
-                            'Resting',
-                            style: TextStyle(
-                              color: Colors.white70,
-                              fontSize: 12,
-                              fontWeight: FontWeight.w600,
+                SideSafe(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(18, 12, 10, 12),
+                    child: Row(
+                      children: [
+                        const Icon(Icons.timer, color: Colors.white, size: 26),
+                        const SizedBox(width: 10),
+                        Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Text(
+                              'Resting',
+                              style: TextStyle(
+                                color: Colors.white70,
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                              ),
                             ),
-                          ),
-                          Text(
-                            '${secs ~/ 60}:${(secs % 60).toString().padLeft(2, '0')}',
-                            style: numeral(40, color: Colors.white),
-                          ),
-                        ],
-                      ),
-                      const Spacer(),
-                      _BarButton(label: '+15s', onTap: () => timer.addTime(15)),
-                      const SizedBox(width: 8),
-                      _BarButton(label: 'Skip', onTap: timer.stop),
-                    ],
+                            Text(
+                              '${secs ~/ 60}:${(secs % 60).toString().padLeft(2, '0')}',
+                              style: numeral(40, color: Colors.white),
+                            ),
+                          ],
+                        ),
+                        const Spacer(),
+                        _BarButton(
+                          label: '+15s',
+                          onTap: () => timer.addTime(15),
+                        ),
+                        const SizedBox(width: 8),
+                        _BarButton(label: 'Skip', onTap: timer.stop),
+                      ],
+                    ),
                   ),
                 ),
               ],
@@ -1806,24 +1823,26 @@ class MiniRestBar extends StatelessWidget {
             color: C.green,
             child: InkWell(
               onTap: timer.stop,
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(18, 16, 14, 16),
-                child: Row(
-                  children: [
-                    const Icon(
-                      Icons.check_circle,
-                      color: Colors.white,
-                      size: 26,
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Text(
-                        'Rest over. Start your next set',
-                        style: numeral(26, color: Colors.white),
+              child: SideSafe(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(18, 16, 14, 16),
+                  child: Row(
+                    children: [
+                      const Icon(
+                        Icons.check_circle,
+                        color: Colors.white,
+                        size: 26,
                       ),
-                    ),
-                    const Icon(Icons.close, color: Colors.white70, size: 20),
-                  ],
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          'Rest over. Start your next set',
+                          style: numeral(26, color: Colors.white),
+                        ),
+                      ),
+                      const Icon(Icons.close, color: Colors.white70, size: 20),
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -1834,29 +1853,31 @@ class MiniRestBar extends StatelessWidget {
           child = Container(
             key: const ValueKey('idle'),
             color: C.mat,
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 6, 12, 6),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      'Rest starts when you tick a set. Or start one:',
-                      style: Theme.of(context).textTheme.labelSmall,
-                    ),
-                  ),
-                  for (final s in [60, 75, 90])
-                    Padding(
-                      padding: const EdgeInsets.only(left: 6),
-                      child: ActionChip(
-                        visualDensity: VisualDensity.compact,
-                        label: Text(
-                          '${s}s',
-                          style: const TextStyle(fontWeight: FontWeight.w600),
-                        ),
-                        onPressed: () => timer.start(s),
+            child: SideSafe(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 6, 12, 6),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        'Rest starts when you tick a set. Or start one:',
+                        style: Theme.of(context).textTheme.labelSmall,
                       ),
                     ),
-                ],
+                    for (final s in [60, 75, 90])
+                      Padding(
+                        padding: const EdgeInsets.only(left: 6),
+                        child: ActionChip(
+                          visualDensity: VisualDensity.compact,
+                          label: Text(
+                            '${s}s',
+                            style: const TextStyle(fontWeight: FontWeight.w600),
+                          ),
+                          onPressed: () => timer.start(s),
+                        ),
+                      ),
+                  ],
+                ),
               ),
             ),
           );
