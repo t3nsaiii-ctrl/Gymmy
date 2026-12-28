@@ -15,7 +15,7 @@ class KeyboardDone extends StatefulWidget {
   static const barHeight = 44.0;
 
   /// Closes the keyboard and drops focus. Used when a set is ticked and when the
-  /// app comes back to the front, so a field can't stay focused after Android has
+  /// app leaves or comes back to the front, so a field can't stay focused after Android has
   /// hidden the keyboard (which left a blank gap where the keyboard had been).
   static void release() {
     FocusManager.instance.primaryFocus?.unfocus();
@@ -44,10 +44,16 @@ class _KeyboardDoneState extends State<KeyboardDone>
     super.dispose();
   }
 
+  // Android: leaving the app with the keyboard open could bring the page back with
+  // a stale keyboard height (blank gap until a field is tapped). Close the
+  // keyboard as the app leaves the screen, and again on return, so no height is
+  // left behind. (Not on `inactive`, which also fires for the notification shade.)
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed &&
-        defaultTargetPlatform == TargetPlatform.android) {
+    if (defaultTargetPlatform != TargetPlatform.android) return;
+    if (state == AppLifecycleState.hidden ||
+        state == AppLifecycleState.paused ||
+        state == AppLifecycleState.resumed) {
       KeyboardDone.release();
     }
   }
