@@ -19,6 +19,16 @@ jobs:
         with:
           flutter-version: 3.50.1
           channel: stable
+      - name: Skip Android lintVital (it crashes inside the camera plugin; tool bug, not app code)
+        run: |
+          mkdir -p ~/.gradle/init.d
+          cat > ~/.gradle/init.d/no-lint-vital.gradle <<'EOF'
+          allprojects {
+            tasks.configureEach { t ->
+              if (t.name.startsWith('lintVital')) { t.enabled = false }
+            }
+          }
+          EOF
       - run: flutter pub get
       - run: flutter build apk --release --split-per-abi
       - name: Show version and signing key
