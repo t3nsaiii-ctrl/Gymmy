@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'theme.dart';
@@ -12,23 +13,49 @@ class KeyboardDone extends StatefulWidget {
   final Widget child;
   const KeyboardDone({super.key, required this.child});
   static const barHeight = 44.0;
+
+  /// Closes the keyboard and drops focus. Used when a set is ticked and when the
+  /// app leaves or comes back to the front, so a field can't stay focused after Android has
+  /// hidden the keyboard (which left a blank gap where the keyboard had been).
+  static void release() {
+    FocusManager.instance.primaryFocus?.unfocus();
+    SystemChannels.textInput.invokeMethod<void>('TextInput.hide');
+  }
+
   @override
   State<KeyboardDone> createState() => _KeyboardDoneState();
 }
 
-class _KeyboardDoneState extends State<KeyboardDone> {
+class _KeyboardDoneState extends State<KeyboardDone>
+    with WidgetsBindingObserver {
   bool _editing = false;
 
   @override
   void initState() {
     super.initState();
     FocusManager.instance.addListener(_focusChanged);
+    WidgetsBinding.instance.addObserver(this);
   }
 
   @override
   void dispose() {
     FocusManager.instance.removeListener(_focusChanged);
+    WidgetsBinding.instance.removeObserver(this);
     super.dispose();
+  }
+
+  // Android: leaving the app with the keyboard open could bring the page back with
+  // a stale keyboard height (blank gap until a field is tapped). Close the
+  // keyboard as the app leaves the screen, and again on return, so no height is
+  // left behind. (Not on `inactive`, which also fires for the notification shade.)
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (defaultTargetPlatform != TargetPlatform.android) return;
+    if (state == AppLifecycleState.hidden ||
+        state == AppLifecycleState.paused ||
+        state == AppLifecycleState.resumed) {
+      KeyboardDone.release();
+    }
   }
 
   void _focusChanged() {

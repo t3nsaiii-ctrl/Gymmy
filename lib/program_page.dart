@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'backup.dart';
 import 'feel_notes.dart';
+import 'keyboard_done.dart';
 import 'notifications.dart';
 import 'program.dart';
 import 'rest_timer.dart';
@@ -3057,6 +3058,7 @@ class _SetRowState extends State<_SetRow> {
         widget.onEdited?.call(true);
       }
       HapticFeedback.lightImpact();
+      KeyboardDone.release();
       widget.onDone();
       _showFlash();
     } else {
